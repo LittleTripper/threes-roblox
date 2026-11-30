@@ -225,7 +225,11 @@ function Showroom.showItem(item: Item, wearing: { [string]: string })
 	if item.kind == Catalog.CHARACTER then
 		local animal = animalFor(item)
 		if animal then
-			goal = viewOf(animal:GetPivot().Position + Vector3.new(0, 1.8, 0), 13, 1.8, 1.4)
+			-- the back row stands on tall plinths: look down on it over the heads in front
+			local at = animal:GetPivot().Position
+			local platform = stage()
+			local raised = platform ~= nil and at.Y - platform.Position.Y > 3
+			goal = viewOf(at + Vector3.new(0, 1.8, 0), 13, if raised then 5.4 else 1.8, 1.4)
 			for model, label in labels do
 				label.Enabled = model == animal
 			end
