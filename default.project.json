@@ -41,7 +41,7 @@
     "ServerStorage": {
       "$ignoreUnknownInstances": true,
       "ThreesLobbyBuilder": {
-        "$path": "src/build/ThreesLobbyBuilder.luau"
+        "$path": "src/build/ThreesLobbyBuilder"
       },
       "ThreesTests": {
         "$path": "src/tests"
