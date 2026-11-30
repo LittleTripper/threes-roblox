@@ -1,6 +1,6 @@
 --!strict
 --[[
-	ItemCard — one thing for sale in the shop's row: a colour disc, its name, and a
+	ItemCard — one thing for sale in the shop's row: its picture, its name, and a
 	line that is its price, OWNED or WEARING.
 
 	Cards arrive one after another when the tab changes, the chosen one stays pressed
@@ -14,6 +14,7 @@ local Ripple = require(packages:WaitForChild("Ripple"))
 local Vide = require(packages:WaitForChild("Vide"))
 
 local Button = require(script.Parent.Parent.Ui.Button)
+local ItemIcon = require(script.Parent.ItemIcon)
 local Theme = require(script.Parent.Parent.Ui.Theme)
 local watch = require(script.Parent.Parent.Ui.watch)
 
@@ -25,7 +26,8 @@ export type Card = {
 	title: string,
 	tag: string, -- the line under the title: a price, OWNED, WEARING
 	tagColor: Color3,
-	swatch: Color3,
+	swatch: Color3, -- the item's own colour, for pictures that are drawn in it
+	kind: string, -- an item kind from Catalog, or "chips"
 }
 
 export type Props = {
@@ -89,18 +91,14 @@ local function ItemCard(props: Props): Frame
 		end,
 		content = function(transparency: () -> number): { Instance }
 			return {
-				create("Frame")({
-					Name = "Swatch",
-					AnchorPoint = Vector2.new(0.5, 0),
-					Position = UDim2.new(0.5, 0, 0, 12),
-					Size = UDim2.fromOffset(40, 40),
-					ZIndex = 2,
-					BackgroundColor3 = function(): Color3
-						return props.card().swatch
+				ItemIcon({
+					picture = function(): ItemIcon.Picture
+						local card = props.card()
+						return { kind = card.kind, id = card.id, color = card.swatch }
 					end,
-					BackgroundTransparency = transparency,
-					create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
-					create("UIStroke")({ Color = Theme.cream, Thickness = 2, Transparency = transparency }),
+					transparency = transparency,
+					position = UDim2.new(0.5, 0, 0, 6),
+					size = UDim2.fromOffset(104, 52),
 				}),
 				create("TextLabel")({
 					Name = "Title",

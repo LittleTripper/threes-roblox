@@ -21,6 +21,13 @@ local HIDDEN = "ThreesShown" -- attribute holding a part's own transparency whil
 
 -- Wraps the character in the named aura; nil (or an unknown name) takes it off.
 Looks.setAura = Auras.set
+Looks.buildHat = Hats.build
+
+-- The game's own particle pictures, for screens that want to draw with them too.
+Looks.MOTE, Looks.RING, Looks.CHIP, Looks.SUITS = Common.MOTE, Common.RING, Common.CHIP, Common.SUITS
+-- The folder in ReplicatedStorage where the server keeps one still copy of every character,
+-- for the shop to draw its pictures from (see the server's Portraits script).
+Looks.PORTRAITS = "ThreesPortraits"
 
 -- Puts the named hat on the character's head; nil (or an unknown name) takes it off.
 Looks.setHat = Hats.set

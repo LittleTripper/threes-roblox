@@ -141,6 +141,7 @@ local function cards(): { Card }
 				tag = ("%d for R$ %d"):format(pack.chips, pack.robux),
 				tagColor = Theme.cream,
 				swatch = Theme.gold,
+				kind = "chips",
 			})
 		end
 	else
@@ -152,6 +153,7 @@ local function cards(): { Card }
 				tag = tag,
 				tagColor = color,
 				swatch = SWATCH[item.id] or (item.tint and item.tint.fur) or Theme.gold,
+				kind = item.kind,
 			})
 		end
 	end

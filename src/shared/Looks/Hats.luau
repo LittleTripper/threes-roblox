@@ -79,39 +79,52 @@ local HATS: { [string]: { Piece } } = {
 	crown = crownPoints(),
 }
 
--- Puts the named hat on the character's head; nil (or an unknown name) takes it off.
-function Hats.set(character: Model, id: string?)
-	Common.remove(character, HAT_NAME)
-	local pieces = id and HATS[id]
-	local head = character:FindFirstChild("Head")
-	if not pieces or not head or not head:IsA("BasePart") then
-		return
+-- Builds the named hat with the bottom of its brim at `crown`. `fixedTo` is the head it is
+-- welded to; without one the hat is anchored where it is built (for a picture of it).
+function Hats.build(id: string, crown: CFrame, fixedTo: BasePart?): Model?
+	local pieces = HATS[id]
+	if not pieces then
+		return nil
 	end
 	local hat = Instance.new("Model")
 	hat.Name = HAT_NAME
-	local crownOfHead = head.CFrame * CFrame.new(0, head.Size.Y / 2, 0)
 	for _, piece in ipairs(pieces) do
 		local part = Instance.new("Part")
 		part.Name = "HatPiece"
 		part.Shape = piece.shape
 		part.Size = piece.size
-		part.CFrame = crownOfHead * piece.at
+		part.CFrame = crown * piece.at
 		part.Color = piece.color
 		part.Material = piece.material or Enum.Material.SmoothPlastic
 		part.CanCollide = false
 		part.CanTouch = false
 		part.CanQuery = false
 		part.Massless = true
-		part.Anchored = head.Anchored
+		part.Anchored = if fixedTo then fixedTo.Anchored else true
 		part.TopSurface = Enum.SurfaceType.Smooth
 		part.BottomSurface = Enum.SurfaceType.Smooth
 		part.Parent = hat
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = head
-		weld.Part1 = part
-		weld.Parent = part
+		if fixedTo then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = fixedTo
+			weld.Part1 = part
+			weld.Parent = part
+		end
 	end
-	hat.Parent = character
+	return hat
+end
+
+-- Puts the named hat on the character's head; nil (or an unknown name) takes it off.
+function Hats.set(character: Model, id: string?)
+	Common.remove(character, HAT_NAME)
+	local head = character:FindFirstChild("Head")
+	if not id or not head or not head:IsA("BasePart") then
+		return
+	end
+	local hat = Hats.build(id, head.CFrame * CFrame.new(0, head.Size.Y / 2, 0), head)
+	if hat then
+		hat.Parent = character
+	end
 end
 
 return Hats
