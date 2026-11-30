@@ -32,9 +32,9 @@ local LAYER = 0.035 -- height between one card and the next, so none ever cuts a
 local REST_HEIGHT = 0.05
 local SLOT_LIFT = 0.12 -- a card moved to your saved row during setup floats just over its slot
 local STAGE_SPACING = 1.95 -- pulled-out cards stand side by side, never overlapping
-local STAGE_HEIGHT = 1.15
-local STAGE_INSET = 1.55 -- how far in front of the hand row they stand
-local STAGE_TILT = math.rad(38)
+local STAGE_HEIGHT = 0.6 -- low enough that the pile stays in view behind them
+local STAGE_INSET = 1.15 -- how far in front of the hand row they stand
+local STAGE_TILT = math.rad(26)
 local HOVER_LIFT = 0.22
 local TOUCH_MARGIN = 0.18 -- studs of forgiveness around every tap target
 
