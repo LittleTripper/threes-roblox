@@ -358,6 +358,8 @@ local function playPulled(current: View)
 		for _, id in ipairs(ids) do
 			TableView.shakeCard(id)
 		end
+		-- say why, every time: a wiggle alone leaves a new player guessing
+		Hud.note(if isMyTurn(current) then pileNeeds(current) else "wait for your turn")
 		return
 	end
 	playsMade += 1

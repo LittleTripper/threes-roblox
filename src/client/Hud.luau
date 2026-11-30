@@ -2,8 +2,9 @@
 --[[
 	Hud — the few words on screen while you sit at a table.
 
-	One short caption and one small tip at the bottom, a gold lesson line that
-	appears the first time each rule comes up, and a button to stand up.
+	One short caption and one small tip at the bottom, a gold line on a dark plate
+	(a lesson the first time each rule comes up, or why a tap did nothing), and a
+	button to stand up.
 	Everything else the game says, it says with the cards, the light and the animals.
 ]]
 
@@ -15,6 +16,7 @@ local GOLD = Color3.fromRGB(222, 180, 90)
 local PANEL = Color3.fromRGB(30, 26, 26)
 
 local LESSON_SECONDS = 6 -- how long a lesson line stays up: long enough for a new reader
+local NOTE_SECONDS = 2.5
 local LESSON_HEIGHT = 32
 local LESSON_PLATE = 0.18 -- how see-through the plate behind a lesson is
 local LESSON_FADE_IN = TweenInfo.new(0.25)
@@ -151,23 +153,32 @@ end
 local taught: { [string]: boolean } = {}
 local lessonToken = 0
 
+local function showOnPlate(text: string, seconds: number)
+	lessonToken += 1
+	local token = lessonToken
+	lesson.Text = text
+	TweenService:Create(lesson, LESSON_FADE_IN, { TextTransparency = 0 }):Play()
+	TweenService:Create(lessonPlate, LESSON_FADE_IN, { BackgroundTransparency = LESSON_PLATE }):Play()
+	task.delay(seconds, function()
+		if lessonToken == token then
+			TweenService:Create(lesson, LESSON_FADE_OUT, { TextTransparency = 1 }):Play()
+			TweenService:Create(lessonPlate, LESSON_FADE_OUT, { BackgroundTransparency = 1 }):Play()
+		end
+	end)
+end
+
 -- Shows a one-line lesson the first time `key` comes up this session; later calls do nothing.
 function Hud.teach(key: string, text: string)
 	if taught[key] then
 		return
 	end
 	taught[key] = true
-	lessonToken += 1
-	local token = lessonToken
-	lesson.Text = text
-	TweenService:Create(lesson, LESSON_FADE_IN, { TextTransparency = 0 }):Play()
-	TweenService:Create(lessonPlate, LESSON_FADE_IN, { BackgroundTransparency = LESSON_PLATE }):Play()
-	task.delay(LESSON_SECONDS, function()
-		if lessonToken == token then
-			TweenService:Create(lesson, LESSON_FADE_OUT, { TextTransparency = 1 }):Play()
-			TweenService:Create(lessonPlate, LESSON_FADE_OUT, { BackgroundTransparency = 1 }):Play()
-		end
-	end)
+	showOnPlate(text, LESSON_SECONDS)
+end
+
+-- Shows a short line every time it is called: why a tap did nothing.
+function Hud.note(text: string)
+	showOnPlate(text, NOTE_SECONDS)
 end
 
 return Hud

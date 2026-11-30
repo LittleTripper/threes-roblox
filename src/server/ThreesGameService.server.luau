@@ -21,12 +21,10 @@ local Rules = require(shared.ThreesRules)
 local Types = require(shared.Types)
 
 local Actions = require(script.Parent.Actions)
-local DoorLamps = require(script.Parent.DoorLamps)
 local PlayerData = require(script.Parent.PlayerData)
+local Seating = require(script.Parent.Seating)
 
 type GameState = Types.GameState
-type GameEvent = Types.GameEvent
-type SeatInfo = Types.SeatInfo
 type TableMeta = Types.TableMeta
 
 local remotes = shared:WaitForChild("Remotes")
@@ -51,148 +49,11 @@ local BOT_THINK_SECONDS = 2.2
 local POLL_SECONDS = 0.1
 local MIN_ACTION_GAP = 0.1 -- seconds; faster actions from one player are dropped
 
-type SeatRecord = {
-	part: Seat,
-	prompt: ProximityPrompt,
-	bot: Model,
-	botName: string,
-	player: Player?,
-	ready: boolean,
-	skin: Model?, -- the animal sitting in for a player who wears a character
-	skinId: string?,
-}
-
-type GameTable = {
-	index: number,
-	model: Model,
-	storage: Folder, -- where this table's animals wait while they are not playing
-	seats: { SeatRecord },
-	state: GameState?,
-	dealPending: boolean, -- a deal-anyway timer is running (see dealAnywayLater)
-	token: {}?, -- identity of the running game; replaced or cleared to stop its loop
-}
+type GameTable = Seating.GameTable
 
 local tables: { GameTable } = {}
 local seatOf: { [Player]: { table: GameTable, seat: number } } = {}
 local lastAction: { [Player]: number } = {}
-
-----------------------------------------------------------------------
--- what everyone at the table is told
-----------------------------------------------------------------------
-
-local function seatName(seat: SeatRecord): string
-	local player = seat.player
-	return if player then player.DisplayName else seat.botName
-end
-
-local function describeSeats(T: GameTable): ({ SeatInfo }, { string })
-	local list: { SeatInfo }, names: { string } = {}, {}
-	for p, seat in ipairs(T.seats) do
-		names[p] = seatName(seat)
-		list[p] = {
-			name = names[p],
-			isBot = seat.player == nil,
-			empty = seat.player == nil and T.state == nil,
-			ready = seat.ready,
-		}
-	end
-	return list, names
-end
-
-local function sendTo(T: GameTable, p: number, events: { GameEvent }?)
-	local player = T.seats[p].player
-	if not player then
-		return
-	end
-	local seats, names = describeSeats(T)
-	local visible: { GameEvent } = {}
-	for _, event in ipairs(events or {}) do
-		table.insert(visible, Rules.redactEvent(event, p))
-	end
-	local state = T.state
-	local meta: TableMeta = {
-		tableName = T.model.Name,
-		seat = p,
-		waiting = state == nil,
-		seats = seats,
-	}
-	State:FireClient(player, if state then Rules.viewFor(state, p) else nil, visible, names, meta)
-end
-
-local function broadcast(T: GameTable, events: { GameEvent }?)
-	for _, event in ipairs(events or {}) do
-		if event.type == "win" then
-			-- the winner's own win moment plays for everyone at the table
-			local winner = T.seats[event.player].player
-			local profile = winner and PlayerData.get(winner)
-			T.model:SetAttribute("WinMoment", profile and profile.wearing[Catalog.WIN])
-		end
-	end
-	for p = 1, #T.seats do
-		sendTo(T, p, events)
-	end
-end
-
--- Whether cards are in play. A finished game still lies on the table until someone clears it,
--- but it no longer keeps anyone from sitting down.
-local function inPlay(T: GameTable): boolean
-	local state = T.state
-	return state ~= nil and (state.phase :: Types.Phase) ~= "over"
-end
-
--- A player who wears a character sits as that animal: it takes their chair and their own
--- avatar is hidden. Everyone else's client then brings it to life like any house animal.
-local function dressSeat(T: GameTable, p: number, seat: SeatRecord)
-	local player = seat.player
-	local profile = player and PlayerData.get(player)
-	local wornId = profile and profile.wearing[Catalog.CHARACTER]
-	local item = if wornId then Catalog.item(wornId) else nil
-	local source = if item and item.bot then template:FindFirstChild("Bot" .. item.bot) else nil
-	local wanted = if item and source then item.id else nil
-	if seat.skinId ~= wanted then
-		if seat.skin then
-			seat.skin:Destroy()
-		end
-		seat.skin, seat.skinId = nil, wanted
-		if source and source:IsA("Model") then
-			local skin = source:Clone()
-			skin.Name = "Bot" .. p
-			Looks.tint(skin, if item then item.tint else nil)
-			skin:PivotTo(seat.bot:GetPivot())
-			skin.Parent = T.model
-			seat.skin = skin
-		end
-	end
-	local character = player and player.Character
-	if character then
-		Looks.setHidden(character, wanted ~= nil)
-	end
-end
-
--- The animals sit at the table only while they are playing. The lamps over the room's
--- door show how many friends are inside.
-local function refreshSeats(T: GameTable)
-	local taken: { boolean } = {}
-	for p, seat in ipairs(T.seats) do
-		local botPlays = T.state ~= nil and seat.player == nil
-		dressSeat(T, p, seat)
-		seat.bot.Parent = if botPlays then T.model else T.storage
-		seat.part.Disabled = botPlays and inPlay(T)
-		seat.prompt.Enabled = seat.player == nil and not inPlay(T)
-		taken[p] = seat.player ~= nil
-	end
-	DoorLamps.show(T.index, taken)
-end
-
-local function humanCount(T: GameTable): number
-	local count = 0
-	for _, seat in ipairs(T.seats) do
-		if seat.player then
-			count += 1
-		end
-	end
-	return count
-end
 
 ----------------------------------------------------------------------
 -- one game
@@ -204,8 +65,8 @@ local function backToWaiting(T: GameTable)
 	for _, seat in ipairs(T.seats) do
 		seat.ready = false
 	end
-	refreshSeats(T)
-	broadcast(T)
+	Seating.refreshSeats(T)
+	Seating.broadcast(T)
 end
 
 -- Everyone who played to the end earns chips; the winner earns more.
@@ -224,7 +85,7 @@ end
 local function houseMove(T: GameTable, state: GameState, p: number, rng: Types.Rng): boolean
 	local ok, outcome = Bot.apply(state, p, Bot.chooseMove(state, p, rng))
 	if ok and typeof(outcome) == "table" then
-		broadcast(T, outcome)
+		Seating.broadcast(T, outcome)
 		return true
 	end
 	return false
@@ -244,13 +105,13 @@ local function runGame(T: GameTable)
 
 	local state = Rules.newGame(#T.seats, rng)
 	T.state = state
-	refreshSeats(T)
+	Seating.refreshSeats(T)
 	for p, seat in ipairs(T.seats) do
 		if not seat.player then
 			Rules.chooseUps(state, p, Bot.chooseUps(state, p))
 		end
 	end
-	broadcast(T)
+	Seating.broadcast(T)
 
 	-- setup: wait for every human to pick their saved cards
 	local deadline = os.clock() + SETUP_SECONDS
@@ -271,7 +132,7 @@ local function runGame(T: GameTable)
 	end
 	local began, beginOutcome = Rules.beginPlay(state)
 	if began and typeof(beginOutcome) == "table" then
-		broadcast(T, beginOutcome)
+		Seating.broadcast(T, beginOutcome)
 	end
 
 	-- play: `phase` is re-read through a function because moves change it between checks
@@ -305,7 +166,7 @@ local function runGame(T: GameTable)
 	local winner = state.winner
 	if running() and winner then
 		payOut(T, winner)
-		refreshSeats(T) -- the game is over: the empty chairs can be taken again
+		Seating.refreshSeats(T) -- the game is over: the empty chairs can be taken again
 	end
 end
 
@@ -315,7 +176,7 @@ end
 
 local function sit(T: GameTable, p: number, player: Player): boolean
 	local seat = T.seats[p]
-	if seat.player or seatOf[player] or inPlay(T) then
+	if seat.player or seatOf[player] or Seating.inPlay(T) then
 		return false
 	end
 	seat.player = player
@@ -324,8 +185,8 @@ local function sit(T: GameTable, p: number, player: Player): boolean
 	if T.state then
 		backToWaiting(T) -- a friend joining clears the finished game so everyone can deal again
 	else
-		refreshSeats(T)
-		broadcast(T)
+		Seating.refreshSeats(T)
+		Seating.broadcast(T)
 	end
 	return true
 end
@@ -347,16 +208,16 @@ local function unsit(player: Player)
 		local meta: TableMeta = { left = true }
 		State:FireClient(player, nil, nil, nil, meta)
 	end
-	if humanCount(T) == 0 then
+	if Seating.humanCount(T) == 0 then
 		backToWaiting(T) -- nobody left to play: clear the table
 	else
-		refreshSeats(T) -- mid-game, the house takes over the empty seat
-		broadcast(T)
+		Seating.refreshSeats(T) -- mid-game, the house takes over the empty seat
+		Seating.broadcast(T)
 	end
 end
 
 local function maybeStart(T: GameTable)
-	if T.state ~= nil or humanCount(T) == 0 then
+	if T.state ~= nil or Seating.humanCount(T) == 0 then
 		return
 	end
 	for _, seat in ipairs(T.seats) do
@@ -421,7 +282,7 @@ local function makeTable(index: number, spot: Vector3): GameTable
 		prompt.Triggered:Connect(function(player: Player)
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			local free = not T.seats[p].player and not seatOf[player] and not inPlay(T)
+			local free = not T.seats[p].player and not seatOf[player] and not Seating.inPlay(T)
 			if humanoid and humanoid.Health > 0 and free then
 				part:Sit(humanoid)
 			end
@@ -441,7 +302,7 @@ local function makeTable(index: number, spot: Vector3): GameTable
 		end)
 	end
 	model.Parent = workspace
-	refreshSeats(T)
+	Seating.refreshSeats(T)
 	return T
 end
 
@@ -470,7 +331,7 @@ Action.OnServerEvent:Connect(function(player: Player, kind: unknown, payload: un
 	local T, p = info.table, info.seat
 
 	if kind == "sync" then
-		sendTo(T, p)
+		Seating.sendTo(T, p)
 		return
 	elseif kind == "leave" then
 		local character = player.Character
@@ -485,7 +346,7 @@ Action.OnServerEvent:Connect(function(player: Player, kind: unknown, payload: un
 	elseif kind == "ready" then
 		if T.state == nil then
 			T.seats[p].ready = true
-			broadcast(T)
+			Seating.broadcast(T)
 			maybeStart(T)
 			dealAnywayLater(T)
 		end
@@ -504,7 +365,7 @@ Action.OnServerEvent:Connect(function(player: Player, kind: unknown, payload: un
 	end
 	local ok, outcome = Actions.apply(state, p, kind, payload)
 	if ok and typeof(outcome) == "table" then
-		broadcast(T, outcome)
+		Seating.broadcast(T, outcome)
 	elseif ok == false then
 		Rejected:FireClient(player, tostring(outcome))
 	end
