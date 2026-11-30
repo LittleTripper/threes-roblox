@@ -103,11 +103,18 @@ local function runGame(T: GameTable)
 		return random:NextInteger(1, n)
 	end
 
-	local state = Rules.newGame(#T.seats, rng)
+	-- friends only: the seats nobody took sit this game out
+	local absent: { [number]: boolean } = {}
+	if not T.houseFills then
+		for p, seat in ipairs(T.seats) do
+			absent[p] = seat.player == nil
+		end
+	end
+	local state = Rules.newGame(#T.seats, rng, nil, nil, absent)
 	T.state = state
 	Seating.refreshSeats(T)
 	for p, seat in ipairs(T.seats) do
-		if not seat.player then
+		if not seat.player and not absent[p] then
 			Rules.chooseUps(state, p, Bot.chooseUps(state, p))
 		end
 	end
@@ -209,6 +216,7 @@ local function unsit(player: Player)
 		State:FireClient(player, nil, nil, nil, meta)
 	end
 	if Seating.humanCount(T) == 0 then
+		T.houseFills = true -- the next friend to sit finds the table as it always starts
 		backToWaiting(T) -- nobody left to play: clear the table
 	else
 		Seating.refreshSeats(T) -- mid-game, the house takes over the empty seat
@@ -216,8 +224,13 @@ local function unsit(player: Player)
 	end
 end
 
+-- A table can deal with one friend if the house fills the rest; friends only needs two.
+local function enoughToDeal(T: GameTable): boolean
+	return Seating.humanCount(T) >= (if T.houseFills then 1 else Rules.MIN_PLAYERS)
+end
+
 local function maybeStart(T: GameTable)
-	if T.state ~= nil or Seating.humanCount(T) == 0 then
+	if T.state ~= nil or not enoughToDeal(T) then
 		return
 	end
 	for _, seat in ipairs(T.seats) do
@@ -261,8 +274,16 @@ local function makeTable(index: number, spot: Vector3): GameTable
 	storage.Name = "ThreesBots" .. index
 	storage.Parent = ServerStorage
 
-	local T: GameTable =
-		{ index = index, model = model, storage = storage, seats = {}, state = nil, dealPending = false, token = nil }
+	local T: GameTable = {
+		index = index,
+		model = model,
+		storage = storage,
+		seats = {},
+		state = nil,
+		houseFills = true,
+		dealPending = false,
+		token = nil,
+	}
 	for p = 1, SEATS do
 		local part = model:WaitForChild("Seat" .. p) :: Seat
 		local prompt = part:FindFirstChildOfClass("ProximityPrompt")
@@ -343,8 +364,22 @@ Action.OnServerEvent:Connect(function(player: Player, kind: unknown, payload: un
 			unsit(player)
 		end
 		return
+	elseif kind == "house" then
+		-- anyone seated may choose, before the deal, whether the house fills empty seats
+		if T.state == nil and typeof(payload) == "boolean" and payload ~= T.houseFills then
+			T.houseFills = payload
+			for _, seat in ipairs(T.seats) do
+				seat.ready = false -- a changed table is agreed to afresh
+			end
+			Seating.broadcast(T)
+		end
+		return
 	elseif kind == "ready" then
 		if T.state == nil then
+			if not enoughToDeal(T) then
+				Rejected:FireClient(player, "NeedTwoPlayers")
+				return
+			end
 			T.seats[p].ready = true
 			Seating.broadcast(T)
 			maybeStart(T)

@@ -44,6 +44,7 @@ export type GameState = {
 	config: Config,
 	rng: Rng,
 	players: { PlayerState },
+	absent: { [number]: boolean }, -- seats nobody plays this game: no cards, no turns
 	draw: { Card },
 	pile: { Card },
 	burned: { Card },
@@ -148,7 +149,7 @@ export type ActionKind = "ready" | "newGame" | "leave" | "sync" | "chooseUps" | 
 export type SeatInfo = {
 	name: string,
 	isBot: boolean,
-	empty: boolean, -- nobody there and no game running
+	empty: boolean, -- nobody there, and nobody playing for them
 	ready: boolean,
 }
 
@@ -159,6 +160,7 @@ export type TableMeta = {
 	seat: number?,
 	waiting: boolean?,
 	seats: { SeatInfo }?,
+	houseFills: boolean?, -- empty seats will be played by the house animals
 	left: boolean?,
 }
 

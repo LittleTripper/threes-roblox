@@ -489,6 +489,50 @@ return function(): Report
 		end
 	end)
 
+	test("a seat nobody plays is dealt nothing and never gets a turn", function()
+		-- four seats, friends in 1 and 3 only
+		local absent = { [2] = true, [4] = true }
+		local state = Rules.newGame(4, makeRng(21), nil, nil, absent)
+		for p = 1, 4 do
+			local seat = state.players[p]
+			local cards = #seat.hand + #seat.downs + #seat.ups
+			expect(cards == (if absent[p] then 0 else 9), "seat " .. p .. " holds " .. cards)
+		end
+		expect(#state.draw == 52 - 18, "draw pile size")
+		expect(Rules.allUpsChosen(state) == false, "the two present still choose")
+		expect(Rules.beginPlay(state), "beginPlay")
+		expect(not absent[state.turn], "an empty seat opened")
+	end)
+
+	test("fewer than 2 present players is refused", function()
+		expect(not pcall(Rules.newGame, 4, makeRng(1), nil, nil, { [2] = true, [3] = true, [4] = true }), "1 present")
+		expect(pcall(Rules.newGame, 4, makeRng(1), nil, nil, { [2] = true }), "3 present")
+	end)
+
+	test("300 friends-only games pass empty seats by and are won by someone present", function()
+		for seed = 1, 300 do
+			local rng = makeRng(seed + 4000)
+			-- 2 or 3 of the four seats are played; which ones varies with the seed
+			local absent: { [number]: boolean } = { [seed % 4 + 1] = true }
+			if seed % 2 == 0 then
+				absent[(seed + 1) % 4 + 1] = true
+			end
+			local state = Rules.newGame(4, rng, nil, nil, absent)
+			expect(Rules.beginPlay(state), "beginPlay")
+			local turns = 0
+			while state.phase == "play" do
+				turns += 1
+				expect(turns < 20000, "game did not finish (seed " .. seed .. ")")
+				local p = state.turn
+				expect(not absent[p], "an empty seat was given a turn (seed " .. seed .. ")")
+				local ok, why = Bot.apply(state, p, Bot.chooseMove(state, p, rng))
+				expect(ok, "bot made an illegal move: " .. tostring(why))
+			end
+			local winner = state.winner
+			expect(winner ~= nil and not absent[winner], "an empty seat won")
+		end
+	end)
+
 	test("600 bot games finish with all 52 cards accounted for", function()
 		for n = 2, 5 do
 			for seed = 1, 150 do

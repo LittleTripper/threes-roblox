@@ -106,8 +106,17 @@ local function shouldBurn(state: GameState): BurnReason?
 	return nil
 end
 
+-- The next seat round the table that somebody is playing.
 local function nextSeat(state: GameState, p: number): number
-	return (p % #state.players) + 1
+	local n = #state.players
+	local seat = p
+	for _ = 1, n do
+		seat = (seat % n) + 1
+		if not state.absent[seat] then
+			return seat
+		end
+	end
+	return p
 end
 
 -- Runs after cards land on the pile: burn, refill, pick up ups, win, next turn.

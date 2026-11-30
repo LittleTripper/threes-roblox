@@ -63,9 +63,22 @@ function Setup.newGame(
 	numPlayers: number,
 	rng: Types.Rng,
 	configOverrides: { [string]: any }?,
-	deckOrder: { { number } }?
+	deckOrder: { { number } }?,
+	absent: { [number]: boolean }?
 ): GameState
 	assert(numPlayers >= Setup.MIN_PLAYERS and numPlayers <= Setup.MAX_PLAYERS, "Threes needs 2 to 5 players")
+	-- Seats nobody plays stay in the count, so a seat's number never changes, but they
+	-- are dealt nothing and never get a turn.
+	local away: { [number]: boolean } = {}
+	local present = 0
+	for p = 1, numPlayers do
+		if absent and absent[p] then
+			away[p] = true
+		else
+			present += 1
+		end
+	end
+	assert(present >= Setup.MIN_PLAYERS, "Threes needs at least 2 players who are present")
 	local config: Config = table.clone(Setup.DEFAULT_CONFIG)
 	if configOverrides then
 		for key, value in configOverrides do
@@ -102,16 +115,20 @@ function Setup.newGame(
 
 	local players: { PlayerState } = table.create(numPlayers)
 	for p = 1, numPlayers do
-		players[p] = { hand = {}, ups = {}, downs = {}, upsChosen = false }
+		players[p] = { hand = {}, ups = {}, downs = {}, upsChosen = away[p] == true }
 	end
 	for _ = 1, config.downCount do
 		for p = 1, numPlayers do
-			table.insert(players[p].downs, Cards.take(deck))
+			if not away[p] then
+				table.insert(players[p].downs, Cards.take(deck))
+			end
 		end
 	end
 	for _ = 1, config.upCount + config.handSize do
 		for p = 1, numPlayers do
-			table.insert(players[p].hand, Cards.take(deck))
+			if not away[p] then
+				table.insert(players[p].hand, Cards.take(deck))
+			end
 		end
 	end
 
@@ -119,6 +136,7 @@ function Setup.newGame(
 		config = config,
 		rng = rng,
 		players = players,
+		absent = away,
 		draw = deck,
 		pile = {},
 		burned = {},

@@ -45,6 +45,7 @@ export type GameTable = {
 	storage: Folder, -- where this table's animals wait while they are not playing
 	seats: { SeatRecord },
 	state: GameState?,
+	houseFills: boolean, -- the next game gives empty seats to the house animals
 	dealPending: boolean, -- a deal-anyway timer is running (see dealAnywayLater)
 	token: {}?, -- identity of the running game; replaced or cleared to stop its loop
 }
@@ -60,6 +61,12 @@ function Seating.seatName(seat: SeatRecord): string
 	return if player then player.DisplayName else seat.botName
 end
 
+-- Is one of the house animals playing seat p in the game now running?
+function Seating.housePlays(T: GameTable, p: number): boolean
+	local state = T.state
+	return state ~= nil and T.seats[p].player == nil and not state.absent[p]
+end
+
 function Seating.describeSeats(T: GameTable): ({ SeatInfo }, { string })
 	local list: { SeatInfo }, names: { string } = {}, {}
 	for p, seat in ipairs(T.seats) do
@@ -67,7 +74,7 @@ function Seating.describeSeats(T: GameTable): ({ SeatInfo }, { string })
 		list[p] = {
 			name = names[p],
 			isBot = seat.player == nil,
-			empty = seat.player == nil and T.state == nil,
+			empty = seat.player == nil and not Seating.housePlays(T, p),
 			ready = seat.ready,
 		}
 	end
@@ -90,6 +97,7 @@ function Seating.sendTo(T: GameTable, p: number, events: { GameEvent }?)
 		seat = p,
 		waiting = state == nil,
 		seats = seats,
+		houseFills = T.houseFills,
 	}
 	State:FireClient(player, if state then Rules.viewFor(state, p) else nil, visible, names, meta)
 end
@@ -149,7 +157,7 @@ end
 function Seating.refreshSeats(T: GameTable)
 	local taken: { boolean } = {}
 	for p, seat in ipairs(T.seats) do
-		local botPlays = T.state ~= nil and seat.player == nil
+		local botPlays = Seating.housePlays(T, p)
 		Seating.dressSeat(T, p, seat)
 		seat.bot.Parent = if botPlays then T.model else T.storage
 		seat.part.Disabled = botPlays and Seating.inPlay(T)

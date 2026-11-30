@@ -14,6 +14,7 @@ local Rules = require(shared:WaitForChild("ThreesRules"))
 local Types = require(shared:WaitForChild("Types"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local TableView = require(script.Parent:WaitForChild("Table"))
+local TableOptions = require(script.Parent:WaitForChild("Table"):WaitForChild("TableOptions"))
 local Words = require(script.Parent:WaitForChild("Words"))
 
 type Card = Types.Card
@@ -157,7 +158,13 @@ local function showWaiting(meta: TableMeta)
 			others += 1
 		end
 	end
-	if mine and mine.ready then
+	local houseFills = meta.houseFills ~= false
+	TableOptions.show(true, houseFills, function(wanted: boolean)
+		Action:FireServer("house", wanted)
+	end)
+	if not houseFills and others == 0 then
+		Hud.setCaption("FRIENDS ONLY", "The deal needs one more player.")
+	elseif mine and mine.ready then
 		Hud.setCaption("WAITING", "dealing as soon as everyone taps, or in a moment")
 	elseif others > 0 then
 		Hud.setCaption("TAP THE DECK TO DEAL", "the game starts when everyone has tapped")
@@ -182,6 +189,7 @@ local function show(update: Update)
 		TableView.leave()
 		view = nil
 		Hud.setVisible(false)
+		TableOptions.hide()
 		return
 	end
 	local model = workspace:WaitForChild(meta.tableName, TABLE_WAIT_SECONDS)
@@ -200,6 +208,7 @@ local function show(update: Update)
 		showWaiting(meta)
 		return
 	end
+	TableOptions.hide() -- the choice is made once the cards are out
 	local previous = view
 	if previous and #update.events > 0 then
 		local ok, problem = pcall(function()
@@ -235,7 +244,10 @@ State.OnClientEvent:Connect(function(newView: View?, events: { GameEvent }?, new
 end)
 
 -- A refused action: put the table back the way the server says it is.
-Rejected.OnClientEvent:Connect(function(_reason: string)
+Rejected.OnClientEvent:Connect(function(reason: string)
+	if reason == "NeedTwoPlayers" then
+		return -- the caption already says so; there is no game to redraw
+	end
 	selected = {}
 	render()
 end)
