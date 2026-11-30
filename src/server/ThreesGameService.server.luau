@@ -372,11 +372,21 @@ Action.OnServerEvent:Connect(function(player, kind, payload)
 		return
 	end
 	local ok, result
-	if kind == "chooseUps" then
-		ok, result = Rules.chooseUps(state, p, cleanIds(payload))
-	elseif kind == "play" then
-		ok, result = Rules.play(state, p, cleanIds(payload))
+	if kind == "chooseUps" or kind == "play" then
+		-- the rules trust their argument types, so malformed ids stop here
+		local ids = cleanIds(payload)
+		if not ids then
+			return
+		end
+		if kind == "chooseUps" then
+			ok, result = Rules.chooseUps(state, p, ids)
+		else
+			ok, result = Rules.play(state, p, ids)
+		end
 	elseif kind == "flip" then
+		if type(payload) ~= "number" or payload % 1 ~= 0 then
+			return
+		end
 		ok, result = Rules.flipDown(state, p, payload)
 	elseif kind == "pickup" then
 		ok, result = Rules.pickUp(state, p)

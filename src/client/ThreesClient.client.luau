@@ -959,35 +959,48 @@ TableView.onPileTapped = function()
 	end)
 end
 
-local lastTapId, lastTapTime = nil, -10
 
-TableView.onCardTapped = function(cardId)
+local function handCard(cardId)
 	if not view then
-		return
+		return nil
 	end
-	local hand = view.players[view.you].hand or {}
-	for _, card in ipairs(hand) do
+	for _, card in ipairs(view.players[view.you].hand or {}) do
 		if card.id == cardId then
-			local now = os.clock()
-			local myTurn = view.phase == "play" and view.turn == view.you
-			if lastTapId == cardId and now - lastTapTime < 0.45 and myTurn and isLegal(card.rank) then
-				-- second quick tap: play it, with any matching cards already picked
-				local ids = { card.id }
-				for _, other in ipairs(hand) do
-					if other.id ~= card.id and selected[other.id] and other.rank == card.rank then
-						table.insert(ids, other.id)
-					end
-				end
-				lastTapId = nil
-				playsMade += 1
-				Action:FireServer("play", ids)
-				return
-			end
-			lastTapId, lastTapTime = cardId, now
-			onHandCard(card)
-			return
+			return card
 		end
 	end
+	return nil
+end
+
+-- One tap picks a card up or puts it back.
+TableView.onCardTapped = function(cardId)
+	local card = handCard(cardId)
+	if card then
+		onHandCard(card)
+	end
+end
+
+-- Two quick taps in the same spot play that card, with every card of the same
+-- number you had already picked up. TableView decides what counts as a double tap.
+TableView.onCardDoubleTapped = function(cardId)
+	local card = handCard(cardId)
+	if not card then
+		return
+	end
+	local myTurn = view.phase == "play" and view.turn == view.you
+	if not (myTurn and isLegal(card.rank)) then
+		TableView.shakeCard(cardId)
+		return
+	end
+	local ids = { card.id }
+	for _, other in ipairs(view.players[view.you].hand or {}) do
+		if other.id ~= card.id and selected[other.id] and other.rank == card.rank then
+			table.insert(ids, other.id)
+		end
+	end
+	playsMade += 1
+	TableView.anticipate(ids)
+	Action:FireServer("play", ids)
 end
 
 TableView.onDownTapped = function(slot)

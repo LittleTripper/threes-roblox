@@ -57,6 +57,7 @@ local HAND_ROW = 5.3 -- how far from the table's centre your hand lies
 -- turns a flat card so its face looks at the camera and reads upright
 local HELD = CFrame.fromMatrix(Vector3.zero, Vector3.new(0, -1, 0), Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0))
 TableView.onCardTapped = nil -- function(cardId)
+TableView.onCardDoubleTapped = nil -- function(cardId)
 TableView.onDownTapped = nil -- function(slot)
 TableView.onDeckTapped = nil -- function()
 TableView.onPileTapped = nil -- function()
@@ -319,18 +320,47 @@ end
 
 -- Your hand lies face-up on the table in front of you, in a shallow arc along
 -- the table's edge. A selected card lifts and tips up toward you.
-local function handTarget(index, count, entry)
+local HAND_ARC_SMALL = 1.3 -- radians the fan may span with a few cards
+local HAND_ARC_LARGE = 1.7 -- and with a big hand, so each card keeps a strip you can hit
+local HAND_STEP_MAX = 0.35
+local HOVER_GAP = 0.16 -- radians of its own a pointed-at card gets in a crowded fan
+
+local function handStep(count)
+	local arc = count > 8 and HAND_ARC_LARGE or HAND_ARC_SMALL
+	return math.min(HAND_STEP_MAX, arc / math.max(count - 1, 1))
+end
+
+local function handAngle(index, count)
+	return (index - (count + 1) / 2) * handStep(count)
+end
+
+-- Where a card lies when nothing is pointing at it or holding it. Taps and hover are
+-- judged against this, never against where the card is mid-animation, so the card
+-- you aimed at stays the card you get.
+local function handRest(index, count, entry)
 	if entry.mode == "setup" and entry.style == "selected" and entry.slotIndex then
 		return slotPose(you, entry.slotIndex, true) + Vector3.new(0, 0.12, 0)
 	end
-	local step = math.min(0.35, 1.3 / math.max(count - 1, 1))
-	local angle = (index - (count + 1) / 2) * step
+	local crooked = math.rad(((entry.card.id * 37) % 11) - 5)
+	return seatFrame(you)
+		* CFrame.Angles(0, handAngle(index, count), 0)
+		* CFrame.new(0, 0.05 + index * 0.035, HAND_ROW)
+		* CFrame.Angles(0, FACE_YAW + crooked, 0)
+end
+
+local function handTarget(index, count, entry)
+	if entry.mode == "setup" and entry.style == "selected" and entry.slotIndex then
+		return handRest(index, count, entry)
+	end
+	local step = handStep(count)
+	local angle = handAngle(index, count)
 	local selected = entry.style == "selected"
 	local hovered = hoveredId == entry.card.id and not selected
-	-- neighbours make room for the card under the pointer
+	-- in a crowded fan the cards lying on top of the pointed-at one slide aside to show it
 	local over = hoveredId and handCards[hoveredId]
-	if over and over ~= entry and over.index and count > 4 then
-		angle += (index < over.index and -1 or 1) * math.min(0.07, step * 0.5)
+	if over and over ~= entry and over.index and step < HOVER_GAP then
+		local room = HOVER_GAP - step
+		angle += index > over.index and room or -room * 0.35
 	end
 	local lift = (selected and 0.6 or 0) + (hovered and 0.3 or 0)
 	local pull = (selected and 0.3 or 0) + (hovered and 0.12 or 0)
@@ -412,7 +442,9 @@ function TableView.setHand(cards, styles, mode)
 		end
 		entry.index = index
 		entry.count = #cards
+		entry.rest = handRest(index, #cards, entry)
 		entry.target = handTarget(index, #cards, entry)
+		entry.thrownUntil = nil
 		applyHandStyle(entry)
 	end
 	for id, entry in pairs(handCards) do
@@ -461,7 +493,7 @@ end
 local function stepHand(dt)
 	dt = math.min(dt or 1 / 60, 1 / 20)
 	local now = os.clock()
-	local STIFFNESS, DAMPING = 230, 16
+	local STIFFNESS, DAMPING = 420, 30 -- quick, with one small overshoot
 	local base = seatFrame(you).Position
 	local tableY = base.Y + 0.02
 	local halfLength = Layout.CARD_SIZE.X / 2
@@ -470,6 +502,10 @@ local function stepHand(dt)
 		local position = entry.position or current.Position
 		local velocity = entry.velocity or Vector3.zero
 		local rotation = entry.rotation or current.Rotation
+		if entry.thrownUntil and now > entry.thrownUntil then
+			entry.thrownUntil = nil
+			entry.target = handTarget(entry.index, entry.count, entry)
+		end
 		local goal = entry.target
 		local goalPosition = goal.Position
 		if now < entry.holdUntil then
@@ -487,7 +523,7 @@ local function stepHand(dt)
 		if now < entry.shakeUntil then
 			goalRotation = goalRotation * CFrame.Angles(0, math.sin(now * 60) * 0.12, 0)
 		end
-		rotation = rotation:Lerp(goalRotation, 1 - math.exp(-14 * dt))
+		rotation = rotation:Lerp(goalRotation, 1 - math.exp(-22 * dt))
 		entry.position, entry.velocity, entry.rotation = position, velocity, rotation
 		-- a moving card tips back against its slide, and rides up so it never cuts the felt
 		local slide = Vector3.new(velocity.X, 0, velocity.Z)
@@ -517,33 +553,116 @@ local function stepHand(dt)
 	end
 end
 
-local function cardAt(screenPosition)
-	if not entered or not handFolder then
+local DOUBLE_TAP_SECONDS = 0.4
+local TAP_SLOP_MOUSE = 22 -- pixels the second tap may land from the first
+local TAP_SLOP_TOUCH = 46
+local lastTap = { time = -10, position = Vector2.zero, cardId = nil }
+
+-- The hand card whose resting place is under a screen point. Where cards overlap,
+-- the one lying on top wins, exactly as it looks.
+local function handCardAt(screenPosition)
+	local ray = camera:ScreenPointToRay(screenPosition.X, screenPosition.Y)
+	local halfX, halfZ = Layout.CARD_SIZE.X / 2, Layout.CARD_SIZE.Z / 2
+	local bestId, bestIndex = nil, -1
+	for id, entry in pairs(handCards) do
+		local rest = entry.rest
+		if rest and entry.index > bestIndex then
+			local normal = rest.UpVector
+			local facing = ray.Direction:Dot(normal)
+			if math.abs(facing) > 1e-4 then
+				local distance = (rest.Position - ray.Origin):Dot(normal) / facing
+				if distance > 0 then
+					local point = rest:PointToObjectSpace(ray.Origin + ray.Direction * distance)
+					if math.abs(point.X) <= halfX and math.abs(point.Z) <= halfZ then
+						bestId, bestIndex = id, entry.index
+					end
+				end
+			end
+		end
+	end
+	return bestId
+end
+
+-- The deck, the pile or one of your face-down cards under a screen point.
+local function tablePartAt(screenPosition)
+	if not cardsFolder then
 		return nil
 	end
 	local ray = camera:ScreenPointToRay(screenPosition.X, screenPosition.Y)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { handFolder, cardsFolder }
+	params.FilterDescendantsInstances = { cardsFolder }
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * 60, params)
 	return hit and hit.Instance or nil
+end
+
+local function retargetHand()
+	for _, entry in pairs(handCards) do
+		if not entry.thrownUntil then
+			entry.target = handTarget(entry.index, entry.count, entry)
+		end
+	end
+end
+
+-- Starts a card toward the pile the instant you commit, before the server answers.
+-- The server's reply takes over from wherever the card has got to; if the play is
+-- refused, the card returns by itself.
+function TableView.anticipate(cardIds)
+	local target = pilePose(#parts.pile + 1, #parts.pile + 1) + Vector3.new(0, 0.9, 0)
+	for _, cardId in ipairs(cardIds) do
+		local entry = handCards[cardId]
+		if entry then
+			entry.target = target
+			entry.thrownUntil = os.clock() + 0.7
+			entry.holdUntil = 0
+		end
+	end
 end
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed or not entered then
 		return
 	end
-	if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+	local touch = input.UserInputType == Enum.UserInputType.Touch
+	if input.UserInputType ~= Enum.UserInputType.MouseButton1 and not touch then
 		return
 	end
-	local part = cardAt(input.Position)
+	local position = Vector2.new(input.Position.X, input.Position.Y)
+	local now = os.clock()
+
+	-- A second tap close to the first, soon after it, is a double tap on the SAME card,
+	-- whatever has slid under the pointer since.
+	local slop = touch and TAP_SLOP_TOUCH or TAP_SLOP_MOUSE
+	if
+		lastTap.cardId
+		and handCards[lastTap.cardId]
+		and now - lastTap.time <= DOUBLE_TAP_SECONDS
+		and (position - lastTap.position).Magnitude <= slop
+	then
+		local cardId = lastTap.cardId
+		lastTap.cardId = nil
+		if TableView.onCardDoubleTapped then
+			TableView.onCardDoubleTapped(cardId)
+		end
+		return
+	end
+
+	local cardId = handCardAt(position)
+	if cardId then
+		lastTap.time, lastTap.position, lastTap.cardId = now, position, cardId
+		if TableView.onCardTapped then
+			TableView.onCardTapped(cardId)
+		end
+		return
+	end
+	lastTap.cardId = nil
+
+	local part = tablePartAt(position)
 	if not part then
 		return
 	end
-	local cardId, slot = part:GetAttribute("CardId"), part:GetAttribute("DownSlot")
-	if cardId and TableView.onCardTapped then
-		TableView.onCardTapped(cardId)
-	elseif slot and TableView.onDownTapped then
+	local slot = part:GetAttribute("DownSlot")
+	if slot and TableView.onDownTapped then
 		TableView.onDownTapped(slot)
 	elseif part:GetAttribute("Deck") and TableView.onDeckTapped then
 		TableView.onDeckTapped()
@@ -560,13 +679,10 @@ UserInputService.InputChanged:Connect(function(input)
 		math.clamp(input.Position.X / viewport.X * 2 - 1, -1, 1),
 		math.clamp(input.Position.Y / viewport.Y * 2 - 1, -1, 1)
 	)
-	local part = cardAt(input.Position)
-	local id = part and part:GetAttribute("CardId") or nil
+	local id = handCardAt(input.Position)
 	if id ~= hoveredId then
 		hoveredId = id
-		for _, entry in pairs(handCards) do
-			entry.target = handTarget(entry.index, entry.count, entry)
-		end
+		retargetHand()
 	end
 end)
 
