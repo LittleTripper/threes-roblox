@@ -44,6 +44,7 @@ local TABLE_SPOTS = {
 	Vector3.new(-21, 0.1, -111.5),
 	Vector3.new(21, 0.1, -111.5),
 }
+local READY_WAIT_SECONDS = 20 -- after the first tap on the deck, how long the rest have to tap too
 local SETUP_SECONDS = 45 -- time to pick saved cards before the house picks for you
 local TURN_SECONDS = 60 -- time to move before the house moves for you
 local BOT_THINK_SECONDS = 2.2
@@ -67,6 +68,7 @@ type GameTable = {
 	storage: Folder, -- where this table's animals wait while they are not playing
 	seats: { SeatRecord },
 	state: GameState?,
+	dealPending: boolean, -- a deal-anyway timer is running (see dealAnywayLater)
 	token: {}?, -- identity of the running game; replaced or cleared to stop its loop
 }
 
@@ -365,6 +367,31 @@ local function maybeStart(T: GameTable)
 	task.spawn(runGame, T)
 end
 
+-- One friend who never taps the deck must not hold up the table: a while after the first
+-- player is ready, the deal goes ahead with everyone seated.
+local function dealAnywayLater(T: GameTable)
+	if T.state ~= nil or T.dealPending then
+		return
+	end
+	T.dealPending = true
+	task.delay(READY_WAIT_SECONDS, function()
+		T.dealPending = false
+		if T.state ~= nil then
+			return
+		end
+		local anyoneReady = false
+		for _, seat in ipairs(T.seats) do
+			anyoneReady = anyoneReady or (seat.player ~= nil and seat.ready)
+		end
+		if anyoneReady then
+			for _, seat in ipairs(T.seats) do
+				seat.ready = seat.player ~= nil
+			end
+			maybeStart(T)
+		end
+	end)
+end
+
 local function makeTable(index: number, spot: Vector3): GameTable
 	local model = template:Clone()
 	model.Name = "ThreesTable" .. index
@@ -373,7 +400,8 @@ local function makeTable(index: number, spot: Vector3): GameTable
 	storage.Name = "ThreesBots" .. index
 	storage.Parent = ServerStorage
 
-	local T: GameTable = { index = index, model = model, storage = storage, seats = {}, state = nil, token = nil }
+	local T: GameTable =
+		{ index = index, model = model, storage = storage, seats = {}, state = nil, dealPending = false, token = nil }
 	for p = 1, SEATS do
 		local part = model:WaitForChild("Seat" .. p) :: Seat
 		local prompt = part:FindFirstChildOfClass("ProximityPrompt")
@@ -459,6 +487,7 @@ Action.OnServerEvent:Connect(function(player: Player, kind: unknown, payload: un
 			T.seats[p].ready = true
 			broadcast(T)
 			maybeStart(T)
+			dealAnywayLater(T)
 		end
 		return
 	elseif kind == "newGame" then

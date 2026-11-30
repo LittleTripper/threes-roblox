@@ -212,7 +212,7 @@ local function showWaiting(meta: TableMeta)
 		end
 	end
 	if mine and mine.ready then
-		Hud.setCaption("WAITING", "the others are getting ready")
+		Hud.setCaption("WAITING", "dealing as soon as everyone taps, or in a moment")
 	elseif others > 0 then
 		Hud.setCaption("TAP THE DECK TO DEAL", "the game starts when everyone has tapped")
 	else
