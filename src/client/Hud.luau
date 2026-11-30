@@ -14,7 +14,9 @@ local WHITE = Color3.fromRGB(255, 255, 255)
 local GOLD = Color3.fromRGB(222, 180, 90)
 local PANEL = Color3.fromRGB(30, 26, 26)
 
-local LESSON_SECONDS = 4.2 -- how long a lesson line stays up
+local LESSON_SECONDS = 6 -- how long a lesson line stays up: long enough for a new reader
+local LESSON_HEIGHT = 32
+local LESSON_PLATE = 0.18 -- how see-through the plate behind a lesson is
 local LESSON_FADE_IN = TweenInfo.new(0.25)
 local LESSON_FADE_OUT = TweenInfo.new(0.6)
 
@@ -72,10 +74,34 @@ shadeGradient.Transparency = NumberSequence.new({
 })
 shadeGradient.Parent = shade
 
-local lesson = textLabel(gui, UDim2.fromScale(0.2, 0.815), UDim2.fromScale(0.6, 0.036), 18, Enum.Font.GothamMedium)
+-- the lesson line sits on its own dark plate: it appears over the hand, where cards are pale
+local lessonPlate = Instance.new("Frame")
+lessonPlate.Name = "Lesson"
+lessonPlate.AnchorPoint = Vector2.new(0.5, 1)
+lessonPlate.Position = UDim2.fromScale(0.5, 0.85)
+lessonPlate.Size = UDim2.fromOffset(0, LESSON_HEIGHT)
+lessonPlate.AutomaticSize = Enum.AutomaticSize.X
+lessonPlate.BackgroundColor3 = PANEL
+lessonPlate.BackgroundTransparency = 1
+lessonPlate.BorderSizePixel = 0
+lessonPlate.Parent = gui
+local lessonCorner = Instance.new("UICorner")
+lessonCorner.CornerRadius = UDim.new(0.5, 0)
+lessonCorner.Parent = lessonPlate
+local lessonPadding = Instance.new("UIPadding")
+lessonPadding.PaddingLeft = UDim.new(0, 16)
+lessonPadding.PaddingRight = UDim.new(0, 16)
+lessonPadding.Parent = lessonPlate
+local lesson = Instance.new("TextLabel")
+lesson.BackgroundTransparency = 1
+lesson.Size = UDim2.fromScale(0, 1)
+lesson.AutomaticSize = Enum.AutomaticSize.X
+lesson.Font = Enum.Font.GothamMedium
+lesson.TextSize = 17
 lesson.TextColor3 = GOLD
 lesson.TextTransparency = 1
-lesson.TextStrokeTransparency = 1
+lesson.Text = ""
+lesson.Parent = lessonPlate
 
 local caption = textLabel(gui, UDim2.fromScale(0.2, 0.855), UDim2.fromScale(0.6, 0.07), 30, Enum.Font.GothamBold)
 caption.TextStrokeTransparency = 0.2
@@ -134,10 +160,12 @@ function Hud.teach(key: string, text: string)
 	lessonToken += 1
 	local token = lessonToken
 	lesson.Text = text
-	TweenService:Create(lesson, LESSON_FADE_IN, { TextTransparency = 0, TextStrokeTransparency = 0.5 }):Play()
+	TweenService:Create(lesson, LESSON_FADE_IN, { TextTransparency = 0 }):Play()
+	TweenService:Create(lessonPlate, LESSON_FADE_IN, { BackgroundTransparency = LESSON_PLATE }):Play()
 	task.delay(LESSON_SECONDS, function()
 		if lessonToken == token then
-			TweenService:Create(lesson, LESSON_FADE_OUT, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			TweenService:Create(lesson, LESSON_FADE_OUT, { TextTransparency = 1 }):Play()
+			TweenService:Create(lessonPlate, LESSON_FADE_OUT, { BackgroundTransparency = 1 }):Play()
 		end
 	end)
 end
