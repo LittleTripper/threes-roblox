@@ -133,6 +133,7 @@ function Seat.take()
 	camera.CFrame = baseCamera
 	buildLights()
 	setSeatedControls(true)
+	Players.LocalPlayer:SetAttribute("AtTable", true) -- the shop stays shut while you play
 end
 
 function Seat.leave()
@@ -147,6 +148,7 @@ function Seat.leave()
 	table.clear(turnLights)
 	setAvatarHidden(false)
 	setSeatedControls(false)
+	Players.LocalPlayer:SetAttribute("AtTable", nil)
 end
 
 function Seat.eye(): Vector3

@@ -37,11 +37,12 @@ local Rejected = remotes:WaitForChild("Rejected") :: RemoteEvent
 local template = ServerStorage:WaitForChild("ThreesTableTemplate") :: Model
 
 local SEATS: number = (template:GetAttribute("SeatCount") :: number?) or 4
+-- One table in each bay of the club (the same spots as Club.tableSpot in ThreesLobbyBuilder).
 local TABLE_SPOTS = {
-	Vector3.new(-27, 0.1, -27),
-	Vector3.new(27, 0.1, -27),
-	Vector3.new(-27, 0.1, 27),
-	Vector3.new(27, 0.1, 27),
+	Vector3.new(-21, 0.1, -78.5),
+	Vector3.new(21, 0.1, -78.5),
+	Vector3.new(-21, 0.1, -111.5),
+	Vector3.new(21, 0.1, -111.5),
 }
 local SETUP_SECONDS = 45 -- time to pick saved cards before the house picks for you
 local TURN_SECONDS = 60 -- time to move before the house moves for you

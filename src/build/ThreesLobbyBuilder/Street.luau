@@ -1,0 +1,370 @@
+--!strict
+--[[
+	Street — what the square is made of outdoors: house fronts, street lamps,
+	trees, the fountain and the gate.
+
+	House fronts are only fronts. Each is a solid block with a face built on it;
+	nobody goes inside, so nothing is spent on what cannot be seen. A "street
+	frame" is a CFrame on the edge of the square at ground level, looking into
+	the square: Kit.place(frame, x, y, out) is x along the street, y up, and
+	`out` studs toward the square (negative is behind the front).
+]]
+
+local Kit = require(script.Parent.Kit)
+
+local Street = {}
+
+local WOOD = Enum.Material.Wood
+local METAL = Enum.Material.Metal
+local NEON = Enum.Material.Neon
+local WINDOW_GLOW = Color3.fromRGB(226, 158, 84)
+local WATER = Color3.fromRGB(70, 150, 190)
+local DEPTH = 8 -- how far a house front reaches back from the square
+
+export type Front = {
+	width: number,
+	height: number,
+	color: Color3,
+	material: Enum.Material?,
+	sign: string?, -- a shop sign over the door
+	awning: Color3?, -- a striped awning over the shop window
+	roof: Color3?,
+}
+
+-- A window: a lit or dark pane in a frame with a cross bar. `at` is its centre on the wall.
+function Street.window(
+	parent: Instance,
+	frame: CFrame,
+	x: number,
+	y: number,
+	width: number,
+	height: number,
+	lit: boolean
+)
+	local trim = Color3.fromRGB(44, 34, 30)
+	Kit.block(
+		parent,
+		"WindowFrame",
+		Vector3.new(width + 0.5, height + 0.5, 0.24),
+		Kit.place(frame, x, y, 0.1),
+		trim,
+		WOOD
+	)
+	local pane = Kit.block(
+		parent,
+		"WindowPane",
+		Vector3.new(width, height, 0.26),
+		Kit.place(frame, x, y, 0.12),
+		if lit then WINDOW_GLOW else Kit.NIGHT,
+		if lit then NEON else Enum.Material.Glass
+	)
+	pane.Reflectance = if lit then 0 else 0.15
+	Kit.block(parent, "WindowBar", Vector3.new(0.16, height, 0.3), Kit.place(frame, x, y, 0.13), trim, WOOD)
+	Kit.block(
+		parent,
+		"WindowBar",
+		Vector3.new(width, 0.16, 0.3),
+		Kit.place(frame, x, y + height * 0.12, 0.13),
+		trim,
+		WOOD
+	)
+	Kit.block(
+		parent,
+		"WindowSill",
+		Vector3.new(width + 0.9, 0.22, 0.6),
+		Kit.place(frame, x, y - height / 2 - 0.3, 0.3),
+		Kit.STONE
+	)
+end
+
+-- A board with gold lettering. `at` is its centre on the wall.
+function Street.sign(
+	parent: Instance,
+	frame: CFrame,
+	x: number,
+	y: number,
+	width: number,
+	height: number,
+	text: string
+): Part
+	Kit.block(
+		parent,
+		"SignTrim",
+		Vector3.new(width + 0.4, height + 0.4, 0.2),
+		Kit.place(frame, x, y, 0.2),
+		Kit.BRASS,
+		METAL
+	)
+	local board = Kit.block(
+		parent,
+		"Sign",
+		Vector3.new(width, height, 0.24),
+		Kit.place(frame, x, y, 0.24),
+		Color3.fromRGB(46, 16, 22)
+	)
+	local label = Kit.paint(board, text, Color3.fromRGB(232, 196, 110), 0.84)
+	local gui = label:FindFirstAncestorOfClass("SurfaceGui")
+	if gui then
+		gui.LightInfluence = 0.25 -- signs stay readable at night
+	end
+	return board
+end
+
+-- A row of small bulbs along a line on a wall, like a theatre front.
+function Street.bulbs(
+	parent: Instance,
+	frame: CFrame,
+	fromX: number,
+	toX: number,
+	y: number,
+	out: number,
+	count: number
+)
+	for i = 0, count - 1 do
+		local x = fromX + (toX - fromX) * i / (count - 1)
+		Kit.ball(parent, "Bulb", 0.4, Kit.place(frame, x, y, out), Kit.GLOW, NEON)
+	end
+end
+
+-- One house front, `spec.width` wide, centred at x along the street. The same seed lights the same windows.
+function Street.front(parent: Instance, frame: CFrame, x: number, spec: Front, seed: number)
+	local random = Random.new(seed)
+	local w, h = spec.width, spec.height
+	local model = Kit.group(parent, "Front")
+	local material = spec.material or Enum.Material.Plaster
+	Kit.block(
+		model,
+		"Body",
+		Vector3.new(w, h, DEPTH),
+		Kit.place(frame, x, h / 2, -DEPTH / 2),
+		spec.color,
+		material,
+		true
+	)
+	Kit.block(
+		model,
+		"Footing",
+		Vector3.new(w + 0.2, 1.2, 0.5),
+		Kit.place(frame, x, 0.6, 0.1),
+		Kit.STONE_DARK,
+		Enum.Material.Slate
+	)
+	Kit.block(
+		model,
+		"Cornice",
+		Vector3.new(w + 0.6, 0.6, 1.2),
+		Kit.place(frame, x, h - 0.1, 0.3),
+		spec.color:Lerp(Color3.new(1, 1, 1), 0.18)
+	)
+	for _, side in { -1, 1 } do
+		local corner = Kit.place(frame, x + side * (w / 2 - 0.3), h / 2, 0.08)
+		Kit.block(model, "Quoin", Vector3.new(0.6, h, 0.2), corner, spec.color:Lerp(Color3.new(0, 0, 0), 0.2), material)
+	end
+	-- a tiled roof sloping up and away from the square
+	local roofHeight = 3 + random:NextNumber() * 2.5
+	local roofColor = spec.roof or Color3.fromRGB(52, 40, 44)
+	local roofAt = Kit.place(frame, x, h + roofHeight / 2, -DEPTH / 2 + 0.6)
+	Kit.wedge(model, "Roof", Vector3.new(w + 0.8, roofHeight, DEPTH + 1.2), roofAt, roofColor, Enum.Material.Slate)
+	if random:NextNumber() < 0.6 then
+		local chimneyAt = Kit.place(frame, x + (random:NextNumber() - 0.5) * w * 0.6, h + roofHeight, -DEPTH + 1.5)
+		Kit.block(
+			model,
+			"Chimney",
+			Vector3.new(1.6, 3.2, 1.6),
+			chimneyAt,
+			Color3.fromRGB(84, 50, 44),
+			Enum.Material.Brick
+		)
+	end
+
+	-- ground floor: a door on one side and a shop window beside it
+	local doorSide = if random:NextNumber() < 0.5 then -1 else 1
+	local doorX = x + doorSide * (w / 2 - 2.6)
+	Kit.block(
+		model,
+		"DoorFrame",
+		Vector3.new(3.6, 6.8, 0.24),
+		Kit.place(frame, doorX, 3.4, 0.1),
+		Color3.fromRGB(44, 34, 30),
+		WOOD
+	)
+	local doorColor = spec.awning or Kit.WOOD
+	Kit.block(
+		model,
+		"Door",
+		Vector3.new(3, 6.4, 0.3),
+		Kit.place(frame, doorX, 3.2, 0.14),
+		doorColor:Lerp(Color3.new(0, 0, 0), 0.35),
+		WOOD
+	)
+	Kit.ball(model, "DoorKnob", 0.3, Kit.place(frame, doorX - doorSide * 1.05, 3.1, 0.34), Kit.BRASS, METAL)
+	local shopWidth = w - 7.5
+	local shopX = x - doorSide * 2.2
+	Street.window(model, frame, shopX, 4.1, shopWidth, 4.4, random:NextNumber() < 0.75)
+	if spec.awning then
+		local awningAt = Kit.place(frame, shopX, 7.5, 1.3) * CFrame.Angles(math.rad(-22), 0, 0)
+		Kit.block(model, "Awning", Vector3.new(shopWidth + 1.2, 0.2, 3), awningAt, spec.awning, Enum.Material.Fabric)
+		local stripes = math.floor(shopWidth / 2)
+		for i = 1, stripes do
+			local sx = shopX - shopWidth / 2 + (i - 0.5) * (shopWidth / stripes)
+			local stripeAt = Kit.place(frame, sx, 7.52, 1.3) * CFrame.Angles(math.rad(-22), 0, 0)
+			Kit.block(
+				model,
+				"AwningStripe",
+				Vector3.new(shopWidth / stripes / 2, 0.22, 3.02),
+				stripeAt,
+				Kit.CREAM,
+				Enum.Material.Fabric
+			)
+		end
+	end
+	if spec.sign then
+		Street.sign(model, frame, x, 9.4, math.min(w - 3, 11), 1.5, spec.sign)
+	end
+	-- upper floors
+	local columns = math.max(2, math.floor(w / 5.5))
+	local floorY = 13.4
+	while floorY + 2.6 < h do
+		for column = 1, columns do
+			local wx = x - w / 2 + (column - 0.5) * (w / columns)
+			Street.window(model, frame, wx, floorY, 2.6, 3.6, random:NextNumber() < 0.45)
+		end
+		floorY += 6
+	end
+end
+
+-- A run of house fronts side by side, starting at `fromX`.
+function Street.row(parent: Instance, frame: CFrame, fromX: number, fronts: { Front }, seed: number)
+	local cursor = fromX
+	for i, spec in ipairs(fronts) do
+		Street.front(parent, frame, cursor + spec.width / 2, spec, seed * 31 + i)
+		cursor += spec.width
+	end
+end
+
+-- An iron street lamp. `at` is the point on the ground.
+function Street.lamp(parent: Instance, at: Vector3, brightness: number?)
+	local model = Kit.group(parent, "StreetLamp")
+	Kit.post(model, "LampFoot", 1.3, 0.8, at + Vector3.new(0, 0.4, 0), Kit.IRON, METAL, true)
+	Kit.post(model, "LampPole", 0.4, 11, at + Vector3.new(0, 6.2, 0), Kit.IRON, METAL)
+	Kit.block(model, "LampCap", Vector3.new(1.7, 0.25, 1.7), at + Vector3.new(0, 13.2, 0), Kit.IRON, METAL)
+	local globe = Kit.block(
+		model,
+		"LampGlass",
+		Vector3.new(1.1, 1.5, 1.1),
+		at + Vector3.new(0, 12.3, 0),
+		Color3.fromRGB(240, 180, 110),
+		NEON
+	)
+	Kit.light(globe, brightness or 1.1, 34, Color3.fromRGB(255, 208, 150))
+end
+
+-- A round-topped tree in a stone planter. `at` is the point on the ground.
+function Street.tree(parent: Instance, at: Vector3, seed: number)
+	local random = Random.new(seed)
+	local model = Kit.group(parent, "Tree")
+	Kit.post(model, "Planter", 5.2, 1.3, at + Vector3.new(0, 0.65, 0), Kit.STONE, Enum.Material.Slate, true)
+	Kit.post(model, "PlanterSoil", 4.4, 0.2, at + Vector3.new(0, 1.3, 0), Color3.fromRGB(46, 34, 28))
+	Kit.post(model, "Trunk", 0.9, 7, at + Vector3.new(0, 4.6, 0), Color3.fromRGB(62, 44, 34), WOOD, true)
+	local greens = { Color3.fromRGB(38, 84, 58), Color3.fromRGB(48, 100, 66), Color3.fromRGB(30, 70, 52) }
+	Kit.ball(model, "Leaves", 7.5, at + Vector3.new(0, 10.5, 0), greens[1])
+	for i = 1, 4 do
+		local angle = i * math.pi / 2 + random:NextNumber()
+		local offset = Vector3.new(math.cos(angle) * 2.8, 8.6 + random:NextNumber() * 2.4, math.sin(angle) * 2.8)
+		Kit.ball(model, "Leaves", 4.6 + random:NextNumber() * 1.4, at + offset, greens[1 + i % 3])
+	end
+end
+
+-- The fountain in the middle of the square. `at` is its centre on the ground.
+function Street.fountain(parent: Instance, at: Vector3): Model
+	local model = Kit.group(parent, "Fountain")
+	local stone = Enum.Material.Slate
+	Kit.post(model, "Step", 17, 0.5, at + Vector3.new(0, 0.25, 0), Kit.STONE_DARK, stone, true)
+	Kit.post(model, "Basin", 14, 1.6, at + Vector3.new(0, 1.3, 0), Kit.STONE, stone, true)
+	-- the rim, as a ring of coping stones
+	local stones = 20
+	for i = 1, stones do
+		local turn = CFrame.new(at) * CFrame.Angles(0, i * 2 * math.pi / stones, 0)
+		Kit.block(
+			model,
+			"Coping",
+			Vector3.new(2.3, 0.5, 1.1),
+			turn * CFrame.new(0, 2.3, 6.6),
+			Kit.STONE:Lerp(Color3.new(1, 1, 1), 0.08),
+			stone
+		)
+	end
+	local water = Kit.post(model, "Water", 12.4, 0.2, at + Vector3.new(0, 2.15, 0), WATER, Enum.Material.Glass)
+	water.Transparency = 0.25
+	water.Reflectance = 0.25
+	Kit.light(water, 0.9, 16, Color3.fromRGB(110, 190, 230))
+	-- two bowls on a stem
+	Kit.post(model, "Stem", 1.6, 4.2, at + Vector3.new(0, 4.2, 0), Kit.STONE, stone)
+	Kit.post(model, "Bowl", 6.4, 0.5, at + Vector3.new(0, 6.3, 0), Kit.STONE, stone)
+	local upperWater = Kit.post(model, "Water", 5.6, 0.16, at + Vector3.new(0, 6.6, 0), WATER, Enum.Material.Glass)
+	upperWater.Transparency = 0.25
+	Kit.post(model, "Stem", 0.9, 2.6, at + Vector3.new(0, 7.8, 0), Kit.STONE, stone)
+	Kit.post(model, "Bowl", 3, 0.4, at + Vector3.new(0, 9.1, 0), Kit.STONE, stone)
+	Kit.ball(model, "Finial", 0.9, at + Vector3.new(0, 9.8, 0), Kit.BRASS, METAL)
+
+	local function spray(name: string, from: Vector3, speed: number, spread: number, rate: number, life: number)
+		local source = Kit.block(model, name, Vector3.new(0.4, 0.2, 0.4), from, WATER)
+		source.Transparency = 1
+		local drops = Instance.new("ParticleEmitter")
+		drops.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		drops.Color = ColorSequence.new(Color3.fromRGB(214, 240, 255), Color3.fromRGB(120, 190, 230))
+		drops.LightEmission = 0.5
+		drops.Size = NumberSequence.new(0.35, 0.12)
+		drops.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.2),
+			NumberSequenceKeypoint.new(0.8, 0.4),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		drops.Lifetime = NumberRange.new(life * 0.8, life)
+		drops.Rate = rate
+		drops.Speed = NumberRange.new(speed * 0.85, speed)
+		drops.SpreadAngle = Vector2.new(spread, spread)
+		drops.Acceleration = Vector3.new(0, -22, 0)
+		drops.EmissionDirection = Enum.NormalId.Top
+		drops.Parent = source
+	end
+	spray("Jet", at + Vector3.new(0, 10.2, 0), 9, 14, 40, 1.1)
+	spray("Overflow", at + Vector3.new(0, 6.5, 0), 5, 75, 30, 0.9)
+	return model
+end
+
+-- The way in: two stone piers, a beam with the square's name, and iron bars across.
+function Street.gate(parent: Instance, frame: CFrame, width: number)
+	local model = Kit.group(parent, "Gate")
+	local stone = Enum.Material.Slate
+	for _, side in { -1, 1 } do
+		local pier = Kit.place(frame, side * (width / 2 - 1.5), 7, -1.5)
+		Kit.block(model, "GatePier", Vector3.new(3, 14, 3), pier, Kit.STONE, stone, true)
+		Kit.block(model, "GatePierCap", Vector3.new(3.6, 0.6, 3.6), pier * CFrame.new(0, 7.3, 0), Kit.STONE_DARK, stone)
+		local lantern =
+			Kit.block(model, "GateLantern", Vector3.new(1, 1.4, 1), pier * CFrame.new(0, 8.4, 0), Kit.GLOW, NEON)
+		Kit.light(lantern, 0.8, 24, Color3.fromRGB(255, 208, 150))
+	end
+	Kit.block(
+		model,
+		"GateBeam",
+		Vector3.new(width - 5.4, 2.2, 1.4),
+		Kit.place(frame, 0, 12.6, -1.5),
+		Kit.STONE_DARK,
+		stone
+	)
+	Street.sign(model, frame, 0, 12.6, width - 7.5, 1.5, "THREES SQUARE")
+	-- iron bars: the square is closed for the night
+	local bars = math.floor((width - 6) / 1.1)
+	for i = 0, bars do
+		local x = -(width - 6) / 2 + i * (width - 6) / bars
+		Kit.block(model, "GateBar", Vector3.new(0.2, 10, 0.2), Kit.place(frame, x, 5, -1.5), Kit.IRON, METAL)
+	end
+	Kit.block(model, "GateRail", Vector3.new(width - 6, 0.3, 0.3), Kit.place(frame, 0, 9.6, -1.5), Kit.IRON, METAL)
+	local stop =
+		Kit.block(model, "GateStop", Vector3.new(width - 6, 14, 0.6), Kit.place(frame, 0, 7, -1.5), Kit.IRON, nil, true)
+	stop.Transparency = 1
+	stop.CastShadow = false
+end
+
+return Street

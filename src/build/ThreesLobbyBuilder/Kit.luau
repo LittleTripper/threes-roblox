@@ -12,9 +12,7 @@
 ]]
 
 local Kit = {
-	HALF = 42, -- outer walls stand at +-42
-	INNER = 12, -- card rooms start 12 studs from the middle
-	HEIGHT = 14, -- ceiling
+	HEIGHT = 16, -- ceilings indoors
 	FLOOR_Y = 0.3,
 	WAINSCOT = 4.6, -- height of the wood panelling
 
@@ -28,6 +26,9 @@ local Kit = {
 	WINE = Color3.fromRGB(84, 22, 30),
 	IRON = Color3.fromRGB(24, 22, 24),
 	LEAF = Color3.fromRGB(52, 104, 62),
+	STONE = Color3.fromRGB(96, 92, 90),
+	STONE_DARK = Color3.fromRGB(58, 56, 60),
+	NIGHT = Color3.fromRGB(22, 26, 40), -- an unlit window
 
 	-- textures made for this place; they live in MaterialService
 	WALLPAPER = "ThreesWallpaper",
@@ -63,6 +64,31 @@ function Kit.block(
 	part.CastShadow = solid == true
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+	Kit.count += 1
+	return part
+end
+
+-- A ramp: full height at the back (+Z of `at`), sloping down to nothing at the front.
+function Kit.wedge(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	at: CFrame,
+	color: Color3,
+	material: Enum.Material?
+): WedgePart
+	local part = Instance.new("WedgePart")
+	part.Name = name
+	part.Size = size
+	part.CFrame = at
+	part.Color = color
+	part.Material = material or Enum.Material.SmoothPlastic
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
 	part.Parent = parent
 	Kit.count += 1
 	return part

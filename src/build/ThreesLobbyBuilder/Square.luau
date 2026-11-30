@@ -1,0 +1,146 @@
+--!strict
+--[[
+	Square — the town square you arrive in, at night.
+
+	120 studs across. The fountain is in the middle, the card club fills the
+	north side and the wardrobe shop the middle of the east side; everything
+	else around the edge is a house front. You arrive just inside the gate on
+	the south side, looking at the fountain with the club's lit sign behind it.
+]]
+
+local Fittings = require(script.Parent.Fittings)
+local Kit = require(script.Parent.Kit)
+local Street = require(script.Parent.Street)
+
+local Square = {}
+
+Square.HALF = 60 -- the square's edges are at +-60
+Square.CLUB_HALF_WIDTH = 38 -- the club's front takes the middle of the north side
+Square.SHOP_HALF_WIDTH = 22 -- and the shop's the middle of the east side
+Square.GATE_WIDTH = 18
+
+type Front = Street.Front
+
+local BRICK = Enum.Material.Brick
+local TEAL = Color3.fromRGB(52, 86, 88)
+local PLUM = Color3.fromRGB(88, 56, 78)
+local MUSTARD = Color3.fromRGB(150, 118, 64)
+local BRICK_RED = Color3.fromRGB(110, 58, 50)
+local SLATE_BLUE = Color3.fromRGB(62, 74, 100)
+local CREAM = Color3.fromRGB(150, 138, 118)
+local SAGE = Color3.fromRGB(84, 104, 84)
+local RED_AWNING = Color3.fromRGB(132, 36, 44)
+local GREEN_AWNING = Color3.fromRGB(40, 92, 70)
+local BLUE_AWNING = Color3.fromRGB(44, 62, 110)
+
+-- The frame of one side of the square: on its edge, looking in.
+local function side(dx: number, dz: number): CFrame
+	return Kit.wall(Vector3.new(dx * Square.HALF, 0, dz * Square.HALF), Vector3.new(-dx, 0, -dz))
+end
+
+local function ground(parent: Instance)
+	local half = Square.HALF
+	local cobbles = Kit.block(
+		parent,
+		"Ground",
+		Vector3.new(half * 2 + 24, 1, half * 2 + 24),
+		Vector3.new(0, Kit.FLOOR_Y - 0.5, 0),
+		Color3.fromRGB(58, 56, 62),
+		Enum.Material.Cobblestone,
+		true
+	)
+	cobbles.CastShadow = false
+	-- a paved circle round the fountain, and paths from it to the club, the shop and the gate
+	local paving = Color3.fromRGB(84, 78, 76)
+	Kit.post(parent, "Paving", 46, 0.06, Vector3.new(0, Kit.FLOOR_Y + 0.03, 0), paving, Enum.Material.Pavement)
+	Kit.post(parent, "PavingRing", 50, 0.04, Vector3.new(0, Kit.FLOOR_Y + 0.02, 0), Kit.STONE_DARK, Enum.Material.Slate)
+	local paths = {
+		{ size = Vector3.new(14, 0.06, 40), at = Vector3.new(0, Kit.FLOOR_Y + 0.03, -41) },
+		{ size = Vector3.new(14, 0.06, 40), at = Vector3.new(0, Kit.FLOOR_Y + 0.03, 41) },
+		{ size = Vector3.new(40, 0.06, 12), at = Vector3.new(41, Kit.FLOOR_Y + 0.03, 0) },
+	}
+	for _, path in paths do
+		Kit.block(parent, "Path", path.size, path.at, paving, Enum.Material.Pavement)
+	end
+end
+
+local function fronts(parent: Instance)
+	local half = Square.HALF
+	local west: { Front } = {
+		{ width = 22, height = 20, color = BRICK_RED, material = BRICK, sign = "BAKERY", awning = RED_AWNING },
+		{ width = 18, height = 26, color = CREAM, sign = "BOOKS" },
+		{ width = 20, height = 18, color = TEAL, sign = "TEA ROOM", awning = GREEN_AWNING },
+		{ width = 18, height = 24, color = PLUM },
+		{ width = 22, height = 20, color = MUSTARD, sign = "TOYS", awning = BLUE_AWNING },
+		{ width = 20, height = 26, color = SLATE_BLUE, material = BRICK },
+	}
+	Street.row(parent, side(-1, 0), -half, west, 1)
+
+	local gate = Square.GATE_WIDTH / 2
+	local southLeft: { Front } = {
+		{ width = 18, height = 22, color = SAGE, sign = "FLORIST", awning = GREEN_AWNING },
+		{ width = 16, height = 18, color = BRICK_RED, material = BRICK },
+		{ width = half - gate - 34, height = 24, color = CREAM, sign = "INN" },
+	}
+	local southRight: { Front } = {
+		{ width = half - gate - 34, height = 20, color = SLATE_BLUE, sign = "POST" },
+		{ width = 16, height = 26, color = MUSTARD },
+		{ width = 18, height = 18, color = PLUM, sign = "SWEETS", awning = RED_AWNING },
+	}
+	local south = side(0, 1)
+	Street.row(parent, south, -half, southLeft, 2)
+	Street.row(parent, south, gate, southRight, 3)
+	Street.gate(parent, south, Square.GATE_WIDTH)
+
+	-- beside the club on the north side, and beside the shop on the east
+	local club, shop = Square.CLUB_HALF_WIDTH, Square.SHOP_HALF_WIDTH
+	local north = side(0, -1)
+	Street.row(parent, north, -half, { { width = half - club, height = 24, color = TEAL, material = BRICK } }, 4)
+	Street.row(parent, north, club, { { width = half - club, height = 22, color = PLUM } }, 5)
+	local east = side(1, 0)
+	local besideShop: { Front } = {
+		{ width = 20, height = 24, color = CREAM, sign = "TAILOR", awning = BLUE_AWNING },
+		{ width = half - shop - 20, height = 20, color = BRICK_RED, material = BRICK },
+	}
+	Street.row(parent, east, -half, besideShop, 6)
+	Street.row(parent, east, shop, { besideShop[2], besideShop[1] }, 7)
+end
+
+local function dressing(parent: Instance)
+	Street.fountain(parent, Vector3.new(0, Kit.FLOOR_Y, 0))
+	-- lamps: a ring round the fountain, a pair at each way in
+	for i = 1, 4 do
+		local angle = math.pi / 4 + i * math.pi / 2
+		Street.lamp(parent, Vector3.new(math.cos(angle) * 27, Kit.FLOOR_Y, math.sin(angle) * 27))
+	end
+	for _, x in { -11, 11 } do
+		Street.lamp(parent, Vector3.new(x, Kit.FLOOR_Y, -52), 0.9)
+		Street.lamp(parent, Vector3.new(x, Kit.FLOOR_Y, 50), 0.9)
+	end
+	for _, z in { -10, 10 } do
+		Street.lamp(parent, Vector3.new(52, Kit.FLOOR_Y, z), 0.9)
+	end
+	Street.lamp(parent, Vector3.new(-52, Kit.FLOOR_Y, -24), 0.9)
+	Street.lamp(parent, Vector3.new(-52, Kit.FLOOR_Y, 24), 0.9)
+	-- trees toward the corners
+	for i, corner in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+		Street.tree(parent, Vector3.new(corner[1] * 40, Kit.FLOOR_Y, corner[2] * 40), i)
+	end
+	Street.tree(parent, Vector3.new(-44, Kit.FLOOR_Y, 0), 9)
+	-- benches round the fountain, facing it
+	for i = 1, 4 do
+		local angle = i * math.pi / 2 + math.pi / 4
+		local behind = Vector3.new(math.cos(angle) * 19, 0, math.sin(angle) * 19)
+		Fittings.bench(parent, Kit.wall(behind, -behind.Unit), 0, 6)
+	end
+end
+
+function Square.build(lobby: Instance): Model
+	local model = Kit.group(lobby, "Square")
+	ground(model)
+	fronts(Kit.group(model, "Fronts"))
+	dressing(Kit.group(model, "Dressing"))
+	return model
+end
+
+return Square

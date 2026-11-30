@@ -1,104 +1,61 @@
 --!strict
 --[[
-	ThreesLobbyBuilder — builds the card club: a lounge with four private card
-	rooms, one per table.
+	ThreesLobbyBuilder — builds the whole place you walk around in: a town
+	square at night with a fountain, the card club and the wardrobe shop.
 
 	Run it from Studio in edit mode:
 		require(game.ServerStorage.ThreesLobbyBuilder)()
 	Nothing runs it in a live game; the model it leaves in Workspace is what ships.
 
-	Style (see the project's style reference): real-room proportions, a low
-	ceiling, papered walls over wood panelling, warm light that comes from lamps
-	you can see, and a few props made with care.
+	Style (see the project's style reference): a warm, lamp-lit night. Light
+	comes from things you can see: windows, street lamps, signs, the fire.
+	Indoors, papered walls over wood panelling.
 
 		Kit       measurements, colours, basic pieces
-		Fittings  panelling, lamps, pictures, furniture
-		Rooms     the four card rooms
-		Hall      the lounge between them
+		Fittings  indoor panelling, lamps, pictures, furniture
+		Features  fireplace, animals on show, hanging lamp
+		Street    house fronts, street lamps, trees, fountain, gate
+		Square    the square itself
+		Club      the card club (four tables)
+		Shop      the wardrobe
 ]]
 
-local Hall = require(script.Hall)
+local Lighting = game:GetService("Lighting")
+
+local Club = require(script.Club)
 local Kit = require(script.Kit)
-local Rooms = require(script.Rooms)
+local Shop = require(script.Shop)
+local Square = require(script.Square)
 
 local MODEL_NAME = "ThreesLobby"
+local ARRIVE_AT = Vector3.new(0, 0.9, 46) -- just inside the gate
 
-local function shell(lobby: Instance)
-	local span = Kit.HALF * 2
-	local floor = Kit.block(
-		lobby,
-		"Floor",
-		Vector3.new(span, 0.3, span),
-		Vector3.new(0, 0.15, 0),
-		Color3.fromRGB(120, 86, 60),
-		nil,
-		true
-	)
-	Kit.texture(floor, Enum.Material.WoodPlanks, Kit.PARQUET)
-	local ceilingAt = Vector3.new(0, Kit.FLOOR_Y + Kit.HEIGHT + 0.25, 0)
-	Kit.block(lobby, "Ceiling", Vector3.new(span, 0.5, span), ceilingAt, Kit.PLASTER, Enum.Material.Plaster, true)
+-- A moonless-looking night that still lets you read a wall across the square.
+local function night()
+	Lighting.ClockTime = 0
+	Lighting.Brightness = 0.5
+	Lighting.Ambient = Color3.fromRGB(58, 54, 66)
+	Lighting.OutdoorAmbient = Color3.fromRGB(46, 52, 78)
+	Lighting.ColorShift_Top = Color3.fromRGB(120, 140, 200)
+	Lighting.EnvironmentDiffuseScale = 0.3
+	Lighting.EnvironmentSpecularScale = 0.3
+	Lighting.ExposureCompensation = 0
+	Lighting.GlobalShadows = true
+end
 
-	local wallY = Kit.FLOOR_Y + Kit.HEIGHT / 2
-	local edge = Kit.HALF + 0.5
-	for _, side in { -1, 1 } do
-		local alongX = Kit.block(
-			lobby,
-			"OuterWall",
-			Vector3.new(span + 2, Kit.HEIGHT, 1),
-			Vector3.new(0, wallY, side * edge),
-			Kit.PAPER,
-			nil,
-			true
-		)
-		local alongZ = Kit.block(
-			lobby,
-			"OuterWall",
-			Vector3.new(1, Kit.HEIGHT, span + 2),
-			Vector3.new(side * edge, wallY, 0),
-			Kit.PAPER,
-			nil,
-			true
-		)
-		Kit.texture(alongX, Enum.Material.Plaster, Kit.WALLPAPER)
-		Kit.texture(alongZ, Enum.Material.Plaster, Kit.WALLPAPER)
-		-- beams give the low ceiling some shape
-		local beamY = Kit.FLOOR_Y + Kit.HEIGHT - 0.4
-		Kit.block(
-			lobby,
-			"Beam",
-			Vector3.new(1.2, 0.8, span),
-			Vector3.new(side * 27, beamY, 0),
-			Kit.WOOD_DARK,
-			Enum.Material.Wood
-		)
-		Kit.block(
-			lobby,
-			"Beam",
-			Vector3.new(span, 0.8, 1.2),
-			Vector3.new(0, beamY, side * 27),
-			Kit.WOOD_DARK,
-			Enum.Material.Wood
-		)
-		Kit.block(
-			lobby,
-			"Beam",
-			Vector3.new(1.2, 0.8, span),
-			Vector3.new(side * Kit.INNER, beamY, 0),
-			Kit.WOOD_DARK,
-			Enum.Material.Wood
-		)
-		Kit.block(
-			lobby,
-			"Beam",
-			Vector3.new(span, 0.8, 1.2),
-			Vector3.new(0, beamY, side * Kit.INNER),
-			Kit.WOOD_DARK,
-			Enum.Material.Wood
-		)
+local function arrival()
+	local spawn = workspace:FindFirstChildOfClass("SpawnLocation")
+	if spawn then
+		spawn.CFrame = CFrame.lookAt(ARRIVE_AT, Vector3.new(0, ARRIVE_AT.Y, 0))
+	end
+	local baseplate = workspace:FindFirstChild("Baseplate")
+	if baseplate and baseplate:IsA("BasePart") then
+		baseplate.Transparency = 1 -- the square has its own ground
+		baseplate.CastShadow = false
 	end
 end
 
--- Rebuilds the club in Workspace and returns how many parts it is made of.
+-- Rebuilds the place in Workspace and returns how many parts it is made of.
 return function(): number
 	local old = workspace:FindFirstChild(MODEL_NAME)
 	if old then
@@ -107,11 +64,13 @@ return function(): number
 	Kit.count = 0
 	local lobby = Instance.new("Model")
 	lobby.Name = MODEL_NAME
-	shell(lobby)
-	for index, room in ipairs(Rooms.LIST) do
-		Rooms.build(lobby, index, room)
-	end
-	Hall.build(lobby)
+	Square.build(lobby)
+	task.wait()
+	Club.build(lobby)
+	task.wait()
+	Shop.build(lobby)
 	lobby.Parent = workspace
+	night()
+	arrival()
 	return Kit.count
 end
