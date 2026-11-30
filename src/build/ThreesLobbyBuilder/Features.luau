@@ -54,6 +54,8 @@ local function flames(parent: Instance, at: CFrame)
 	Kit.light(source, 1.3, 24, FIRE)
 end
 
+local FIRESIDE_CHAIR_X = 3 -- how far each fireside armchair sits from the middle of the aisle
+
 -- A fireplace on the wall `frame`, with two armchairs turned toward it. The panelling
 -- beside it runs `reach` studs to either side.
 function Features.fireplace(parent: Instance, frame: CFrame, reach: number)
@@ -116,13 +118,15 @@ function Features.fireplace(parent: Instance, frame: CFrame, reach: number)
 	-- two armchairs turned toward the fire, a table between them
 	local rugAt = Kit.place(frame, 0, 0, 9.5).Position
 	Fittings.rug(parent, rugAt, 10, Color3.fromRGB(40, 58, 60))
-	local fireAt = Kit.place(frame, 0, 0, 2).Position
+	-- The aisle is narrow here: the chairs sit close in and turn only a little toward the
+	-- fire, so no corner of one reaches the posts and low walls of the bays either side.
 	for _, side in { -1, 1 } do
-		local chairAt = Kit.place(frame, side * 3.7, 0, 9.5).Position
-		Fittings.armchair(parent, CFrame.lookAt(chairAt, fireAt), Color3.fromRGB(88, 52, 36))
+		local chairAt = Kit.place(frame, side * FIRESIDE_CHAIR_X, 0, 9.5).Position
+		local toward = Kit.place(frame, side * (FIRESIDE_CHAIR_X - 1.1), 0, 2).Position
+		Fittings.armchair(parent, CFrame.lookAt(chairAt, toward), Color3.fromRGB(88, 52, 36))
 	end
 	local tableAt = Kit.place(frame, 0, 0, 10.5)
-	Fittings.sideTable(parent, tableAt)
+	Fittings.sideTable(parent, tableAt, 1.8)
 	Kit.block(
 		parent,
 		"DeckBox",

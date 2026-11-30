@@ -14,6 +14,8 @@ local Street = require(script.Parent.Street)
 
 local Square = {}
 
+local PAVING_LAYERS = 3 -- the circle round the fountain stands this many steps above the cobbles
+
 Square.HALF = 60 -- the square's edges are at +-60
 Square.CLUB_HALF_WIDTH = 38 -- the club's front takes the middle of the north side
 Square.SHOP_HALF_WIDTH = 22 -- and the shop's the middle of the east side
@@ -76,7 +78,7 @@ local function ground(parent: Instance)
 		part.CastShadow = false
 	end
 	slab("PavingRing", 50, 2, Kit.STONE_DARK, Enum.Material.Slate)
-	slab("Paving", 46, 3, paving, Enum.Material.Pavement)
+	slab("Paving", 46, PAVING_LAYERS, paving, Enum.Material.Pavement)
 	local paths = {
 		{ size = Vector3.new(14, step, 40), at = Vector3.new(0, Kit.FLOOR_Y + step / 2, -41) },
 		{ size = Vector3.new(14, step, 40), at = Vector3.new(0, Kit.FLOOR_Y + step / 2, 41) },
@@ -168,8 +170,10 @@ local function dressing(parent: Instance)
 	-- benches round the fountain, facing it
 	for i = 1, 4 do
 		local angle = i * math.pi / 2 + math.pi / 4
-		local behind = Vector3.new(math.cos(angle) * 19, 0, math.sin(angle) * 19)
-		Fittings.bench(parent, Kit.wall(behind, -behind.Unit), 0, 6)
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		-- on the paving, not sunk through it
+		local onPaving = Vector3.new(0, Kit.STEP * PAVING_LAYERS, 0)
+		Fittings.bench(parent, Kit.wall(out * 19, -out) + onPaving, 0, 6)
 	end
 end
 

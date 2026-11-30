@@ -211,9 +211,9 @@ function Fittings.armchair(parent: Instance, at: CFrame, color: Color3)
 	Kit.seat(parent, at * CFrame.new(0, 1.8, -0.2))
 end
 
--- A small round table. `at` is its centre on the floor.
-function Fittings.sideTable(parent: Instance, at: CFrame)
-	Kit.post(parent, "SideTableTop", 2.2, 0.18, at * CFrame.new(0, 2.1, 0), Kit.WOOD_DARK, WOOD, true)
+-- A small round table. `at` is its centre on the floor; `width` is across its top.
+function Fittings.sideTable(parent: Instance, at: CFrame, width: number?)
+	Kit.post(parent, "SideTableTop", width or 2.2, 0.18, at * CFrame.new(0, 2.1, 0), Kit.WOOD_DARK, WOOD, true)
 	Kit.post(parent, "SideTableStem", 0.3, 2, at * CFrame.new(0, 1, 0), Kit.WOOD, WOOD)
 	Kit.post(parent, "SideTableFoot", 1.3, 0.15, at * CFrame.new(0, 0.08, 0), Kit.WOOD_DARK, WOOD)
 end

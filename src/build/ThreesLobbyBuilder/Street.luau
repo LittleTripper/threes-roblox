@@ -289,7 +289,11 @@ function Street.front(parent: Instance, frame: CFrame, x: number, spec: Front, s
 	local roofHeight = 3 + random:NextNumber() * 2.5
 	local roofColor = spec.roof or Color3.fromRGB(52, 40, 44)
 	local roofAt = Kit.place(frame, x, h + roofHeight / 2, -DEPTH / 2 + 0.4)
-	Kit.wedge(model, "Roof", Vector3.new(w + 0.8, roofHeight, DEPTH + 1.6), roofAt, roofColor, Enum.Material.Slate)
+	-- The roof overhangs the street but not the neighbours: an eave that reached sideways
+	-- would cut into the wall of a taller house next door.
+	-- (one step narrower than the cornice below it, so their ends do not share a plane)
+	local roofSize = Vector3.new(w - Kit.STEP * 4, roofHeight, DEPTH + 1.6)
+	Kit.wedge(model, "Roof", roofSize, roofAt, roofColor, Enum.Material.Slate)
 	if random:NextNumber() < 0.6 then
 		local chimneyAt = Kit.place(frame, x + (random:NextNumber() - 0.5) * w * 0.6, h + roofHeight, -DEPTH + 1.5)
 		Kit.block(
