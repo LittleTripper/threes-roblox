@@ -213,7 +213,7 @@ function Table.sync(view: View, names: { string })
 
 		local ups: { [number]: BasePart } = {}
 		for slot, card in ipairs(info.ups) do
-			ups[slot] = TableCards.place(CardFactory.new(card), Scene.slotPose(p, slot, true))
+			ups[slot] = TableCards.place(CardFactory.new(card, true), Scene.slotPose(p, slot, true))
 		end
 		TableCards.ups[p] = ups
 

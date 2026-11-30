@@ -99,7 +99,7 @@ end
 
 -- Makes a card for the hand, starting at `start` and held there until `holdUntil`.
 function HandCard.new(card: Card, start: CFrame, holdUntil: number): Entry
-	local part = CardFactory.new(card)
+	local part = CardFactory.new(card, true) -- your own cards never show their backs
 	part.Size = Vector3.new(Layout.CARD_SIZE.X, 0.02, Layout.CARD_SIZE.Z)
 	part:SetAttribute("CardId", card.id)
 	for _, child in ipairs(part:GetChildren()) do

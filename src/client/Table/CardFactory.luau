@@ -172,18 +172,21 @@ local function printBack(back: Frame)
 end
 
 -- A new card, not yet parented. Pass nil for a card this player may not see.
-function CardFactory.new(card: Card?): BasePart
+-- Every printed side is a surface of its own to draw, and a table holds dozens of cards, so
+-- a card only gets the sides someone will see: an unknown card has a back and nothing on
+-- its hidden face; `faceOnly` leaves the back off a card that never turns over.
+function CardFactory.new(card: Card?, faceOnly: boolean?): BasePart
 	local part = CARD_BLANK:Clone()
 	part.Name = if card then "Card" else "CardBack"
 	part.Size = Layout.CARD_SIZE
 	if card then
 		local _, face = CardFactory.sheet(part, Enum.NormalId.Top, CardFactory.FACE, FACE_PIXELS)
 		printFace(face, card)
-	else
-		CardFactory.sheet(part, Enum.NormalId.Top, CardFactory.FACE, BACK_PIXELS)
 	end
-	local _, back = CardFactory.sheet(part, Enum.NormalId.Bottom, CardFactory.BACK, BACK_PIXELS)
-	printBack(back)
+	if not (card and faceOnly) then
+		local _, back = CardFactory.sheet(part, Enum.NormalId.Bottom, CardFactory.BACK, BACK_PIXELS)
+		printBack(back)
+	end
 	return part
 end
 
