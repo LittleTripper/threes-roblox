@@ -11,9 +11,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage:WaitForChild("Threes")
 local Rules = require(shared:WaitForChild("ThreesRules"))
-local TableView = require(shared:WaitForChild("TableView"))
 local Types = require(shared:WaitForChild("Types"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
+local TableView = require(script.Parent:WaitForChild("Table"))
 
 type Card = Types.Card
 type View = Types.View
@@ -97,7 +97,7 @@ local function renderHand(current: View)
 		return a.id < b.id
 	end)
 	local myTurn = isMyTurn(current)
-	local styles: { [number]: string } = {}
+	local styles: { [number]: "normal" | "legal" | "selected" | "dim" } = {}
 	for _, card in ipairs(cards) do
 		if selected[card.id] then
 			styles[card.id] = "selected"
@@ -107,7 +107,7 @@ local function renderHand(current: View)
 			styles[card.id] = "normal"
 		end
 	end
-	TableView.setHand(cards, styles, current.phase)
+	TableView.setHand(cards, styles, current.phase == "setup")
 end
 
 local function renderCaption(current: View)
@@ -162,7 +162,7 @@ local function playEvents(events: { GameEvent })
 			local cards = event.cards or {}
 			local rank = cards[1] and cards[1].rank
 			if event.from == "down" then
-				TableView.react(who, "", "happy")
+				TableView.react(who, "happy")
 			end
 			if rank == CONFIG.burnRank then
 				Hud.teach("ten", "a 10 clears the pile and that player goes again")
@@ -177,16 +177,16 @@ local function playEvents(events: { GameEvent })
 			if event.reason == "fourOfAKind" then
 				Hud.teach("four", "four of a kind clears the pile too")
 			end
-			TableView.react(who, "", "happy")
+			TableView.react(who, "happy")
 			TableView.play(event)
 			task.wait(BURN_PAUSE)
 		elseif event.type == "flipFail" then
 			TableView.play(event)
 			Hud.teach("flip", "face-down cards are a gamble: too low and you take the pile")
-			TableView.react(who, "", "sad")
+			TableView.react(who, "sad")
 		elseif event.type == "pickup" then
 			Hud.teach("pickup", "nothing to play means taking the whole pile")
-			TableView.react(who, "", "sad")
+			TableView.react(who, "sad")
 			TableView.play(event)
 			if #(event.cards or {}) >= 6 then
 				TableView.shake(0.4, 0.3)
@@ -269,7 +269,7 @@ local function show(update: Update)
 	view = newView
 	selected = {}
 	render()
-	TableView.sync(newView, names, {})
+	TableView.sync(newView, names)
 end
 
 local function processQueue()
