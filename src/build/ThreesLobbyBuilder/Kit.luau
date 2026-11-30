@@ -55,6 +55,7 @@ local Kit = {
 local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- stands a cylinder on its end
 local FACE_OUT = CFrame.Angles(0, math.pi, 0) -- a modelled piece's front is its +Z; a wall frame looks along -Z
 local MODELLED = "ThreesKit" -- the folder in ServerStorage holding the pieces modelled in Blender
+local TEXT_LIMIT = 100 -- pixels: the tallest that scaled text is drawn
 
 function Kit.block(
 	parent: Instance,
@@ -186,14 +187,17 @@ function Kit.paint(part: Part, text: string, color: Color3, scale: number?): Tex
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
+	-- Scaled text stops growing at 100 pixels tall, so a tall board is drawn coarser
+	-- to let its lettering fill it.
+	local fill = scale or 0.8
+	gui.PixelsPerStud = math.clamp(math.floor(TEXT_LIMIT / (part.Size.Y * fill)), 10, 40)
 	gui.LightInfluence = 1
 	gui.Parent = part
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.AnchorPoint = Vector2.new(0.5, 0.5)
 	label.Position = UDim2.fromScale(0.5, 0.5)
-	label.Size = UDim2.fromScale(scale or 0.8, scale or 0.8)
+	label.Size = UDim2.fromScale(fill, fill)
 	label.Text = text
 	label.TextColor3 = color
 	label.TextScaled = true

@@ -126,21 +126,8 @@ local function face(parent: Instance)
 			true
 		)
 		Street.window(parent, frame, x, 5.4, width - 5, 6.4, true)
-		Street.window(parent, frame, x, 17, 3.4, 4.4, side < 0)
-		-- strips side by side, never one cloth laid on another
-		local span, strips = width - 3, 9
-		for i = 1, strips do
-			local stripAt = Kit.place(frame, x - span / 2 + (i - 0.5) * span / strips, 9.8, 1.5)
-				* CFrame.Angles(math.rad(-24), 0, 0)
-			Kit.block(
-				parent,
-				"Awning",
-				Vector3.new(span / strips, 0.25, 3.4),
-				stripAt,
-				if i % 2 == 1 then Kit.CREAM else Kit.WINE,
-				Enum.Material.Fabric
-			)
-		end
+		Street.window(parent, frame, x, 17, 3.4, 4.4, side < 0, true)
+		Street.awning(parent, frame, x, 10.5, width - 3, Kit.WINE, 3.4, 3.2)
 		Kit.block(
 			parent,
 			"DoorPost",

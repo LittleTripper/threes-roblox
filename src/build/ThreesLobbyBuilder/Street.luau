@@ -33,8 +33,8 @@ export type Front = {
 }
 
 local ARCH_WINDOW = Vector2.new(2.6, 3.7) -- the opening the modelled window was made for
-local AWNING_REACH = 3 -- how far a modelled awning comes out from the wall
-local AWNING_DROP = 3 -- how much taller than modelled it is drawn
+local AWNING_REACH = 3 -- how far an awning comes out from the wall, unless told
+local AWNING_DROP = 3 -- how much taller than modelled an awning is drawn, unless told
 
 -- A window: a lit or dark pane set back behind a frame with a cross bar. `x`, `y` is its
 -- centre on the wall. From the wall outwards, one Kit.STEP apart: pane, curtains, frame.
@@ -133,6 +133,46 @@ function Street.window(
 		Kit.place(frame, x, y - height / 2 - rail - 0.11, 0.35),
 		Kit.STONE
 	)
+end
+
+-- A striped awning over a shop window: `color` and cream by turns. `x` is its middle,
+-- `top` the height where the cloth meets the wall, `span` its width along the wall.
+function Street.awning(
+	parent: Instance,
+	frame: CFrame,
+	x: number,
+	top: number,
+	span: number,
+	color: Color3,
+	reach: number?,
+	drop: number?
+)
+	local deep, tall = reach or AWNING_REACH, drop or AWNING_DROP
+	if Kit.has("AwningA") and Kit.has("AwningB") then
+		-- The modelled awning: sloping cloth with a scalloped edge, in two meshes of
+		-- alternate stripes. Each was modelled one stud wide and deep, 0.68 tall, and
+		-- fills seven eighths of the span, set off to its own side.
+		local size = Vector3.new(0.875 * span, 0.68 * tall, deep)
+		local y, out = top - 0.34 * tall, deep / 2
+		Kit.mesh(parent, "AwningA", Kit.place(frame, x + 0.0625 * span, y, out), size, color, Enum.Material.Fabric)
+		Kit.mesh(parent, "AwningB", Kit.place(frame, x - 0.0625 * span, y, out), size, Kit.CREAM, Enum.Material.Fabric)
+		return
+	end
+	-- strips side by side, never one cloth laid on another
+	local strips = math.floor(span / 2) * 2 + 1
+	local slope = math.atan2(0.68 * tall, deep)
+	for i = 1, strips do
+		local sx = x - span / 2 + (i - 0.5) * (span / strips)
+		local stripAt = Kit.place(frame, sx, top - 0.34 * tall, deep / 2) * CFrame.Angles(-slope, 0, 0)
+		Kit.block(
+			parent,
+			"Awning",
+			Vector3.new(span / strips, 0.2, deep),
+			stripAt,
+			if i % 2 == 1 then color else Kit.CREAM,
+			Enum.Material.Fabric
+		)
+	end
 end
 
 -- A window box of flowers. `y` is the height of its top edge.
@@ -321,44 +361,7 @@ function Street.front(parent: Instance, frame: CFrame, x: number, spec: Front, s
 	local shopX = x - doorSide * 2.2
 	Street.window(model, frame, shopX, 4.1, shopWidth, 4.4, random:NextNumber() < 0.75)
 	if spec.awning then
-		local span = shopWidth + 1.2
-		if Kit.has("AwningA") then
-			-- The modelled awning: sloping cloth with a scalloped edge, in two meshes of
-			-- alternate stripes. Each was modelled one stud wide and deep.
-			local size = Vector3.new(0.875 * span, 0.68 * AWNING_DROP, AWNING_REACH)
-			local y, out = 8.3 - 0.34 * AWNING_DROP, AWNING_REACH / 2
-			Kit.mesh(
-				model,
-				"AwningA",
-				Kit.place(frame, shopX + 0.0625 * span, y, out),
-				size,
-				spec.awning,
-				Enum.Material.Fabric
-			)
-			Kit.mesh(
-				model,
-				"AwningB",
-				Kit.place(frame, shopX - 0.0625 * span, y, out),
-				size,
-				Kit.CREAM,
-				Enum.Material.Fabric
-			)
-		else
-			-- strips side by side, never one cloth laid on another
-			local strips = math.floor(shopWidth / 2) * 2 + 1
-			for i = 1, strips do
-				local sx = shopX - span / 2 + (i - 0.5) * (span / strips)
-				local stripAt = Kit.place(frame, sx, 7.5, 1.3) * CFrame.Angles(math.rad(-22), 0, 0)
-				Kit.block(
-					model,
-					"Awning",
-					Vector3.new(span / strips, 0.2, 3),
-					stripAt,
-					if i % 2 == 1 then spec.awning else Kit.CREAM,
-					Enum.Material.Fabric
-				)
-			end
-		end
+		Street.awning(model, frame, shopX, 8.3, shopWidth + 1.2, spec.awning)
 	end
 	if spec.sign then
 		Street.sign(model, frame, x, 9.4, math.min(w - 3, 11), 1.5, spec.sign)

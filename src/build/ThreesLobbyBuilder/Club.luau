@@ -36,6 +36,7 @@ local AISLE = 6 -- the aisle is this wide either side of the middle
 local BAY_DEPTH = DEPTH / 2
 local OPENING = 10 -- width of the way into a bay
 local DOOR_HALF, DOOR_TOP = 7, 11.5
+local PILASTER_TOP = 13 -- the stone uprights beside the door
 local FACE_HEIGHT = 30 -- the front the square sees is taller than the room behind it
 local PIP_OFF = Color3.fromRGB(70, 56, 40)
 local WOOD = Enum.Material.Wood
@@ -178,8 +179,8 @@ local function face(parent: Instance)
 		Kit.block(
 			parent,
 			"Pilaster",
-			Vector3.new(2, FACE_HEIGHT, 0.6),
-			Kit.place(frame, sx * (DOOR_HALF + 1), FACE_HEIGHT / 2, 0.3),
+			Vector3.new(2, PILASTER_TOP, 0.6), -- stops under the sign, which runs across both
+			Kit.place(frame, sx * (DOOR_HALF + 1), PILASTER_TOP / 2, 0.3),
 			Kit.STONE,
 			Enum.Material.Slate
 		)
@@ -192,11 +193,9 @@ local function face(parent: Instance)
 			Enum.Material.Slate
 		)
 		Street.window(parent, frame, sx * 22, 6, 13, 7, true)
-		Street.window(parent, frame, sx * 22, 25, 4, 5, true)
-		Street.window(parent, frame, sx * 31, 25, 4, 5, sx > 0)
-		-- a swagged red awning over each big window
-		local awningAt = Kit.place(frame, sx * 22, 10.9, 1.6) * CFrame.Angles(math.rad(-24), 0, 0)
-		Kit.block(parent, "Awning", Vector3.new(15, 0.25, 3.6), awningAt, Kit.WINE, Enum.Material.Fabric)
+		Street.window(parent, frame, sx * 22, 25, 4, 5, true, true)
+		Street.window(parent, frame, sx * 31, 25, 4, 5, sx > 0, true)
+		Street.awning(parent, frame, sx * 22, 11.6, 15, Kit.WINE, 3.6, 3.4)
 	end
 	Kit.block(
 		parent,
