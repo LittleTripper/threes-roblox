@@ -100,6 +100,8 @@ local function welcome(player: Player)
 	end
 end
 
+PlayerData.start()
+
 Players.PlayerAdded:Connect(welcome)
 for _, player in ipairs(Players:GetPlayers()) do
 	task.spawn(welcome, player)
