@@ -34,6 +34,7 @@ local create = Vide.create
 local source = Vide.source
 
 local PANEL_HEIGHT = 212
+local PANEL_SPARE = 60 -- more panel hanging below the screen, so its bounce never shows a gap
 local PANEL_OUT_SECONDS = 0.35 -- the panel is kept until it has sunk out of sight
 local MENU_STAGGER = 0.08
 local SHOW_PAYMENT_SECONDS = 6 -- how long the purse shows at a card table after it is paid
@@ -73,6 +74,8 @@ local function ShopScreen(props: Props): ScreenGui
 	local cover, coverSpring = Ripple.useSpring(0, Theme.spring.press)
 	local titleScale, titleSpring = Ripple.useSpring(1, Theme.spring.pop)
 	local boughtCount = source(0)
+	-- the big button is only there while it has something to say
+	local actionHidden, actionSpring = Ripple.useSpring(1, Theme.spring.slide)
 
 	local tabHidden: { () -> number } = {}
 	local tabSprings: { Ripple.Spring<number> } = {}
@@ -189,7 +192,7 @@ local function ShopScreen(props: Props): ScreenGui
 			Button({
 				name = "Tab_" .. tab.key,
 				layoutOrder = i,
-				size = UDim2.fromOffset(math.max(96, #tab.text * 9 + 34), 43),
+				size = UDim2.fromOffset(math.max(96, #tab.text * 11 + 36), 43), -- wide enough for one line
 				text = tab.text,
 				textSize = 13,
 				radius = 18,
@@ -213,6 +216,14 @@ local function ShopScreen(props: Props): ScreenGui
 	local function actionText(): string
 		return props.focus().action
 	end
+	-- it keeps its last words while it leaves, so it does not go blank on the way out
+	local actionShown = source("")
+	watch(actionText, function(text: string)
+		if text ~= "" then
+			actionShown(text)
+		end
+		actionSpring:setGoal(if text == "" then 1 else 0)
+	end)
 
 	return create("ScreenGui")({
 		Name = "ThreesShop",
@@ -315,16 +326,14 @@ local function ShopScreen(props: Props): ScreenGui
 					Name = "Panel",
 					AnchorPoint = Vector2.new(0, 1),
 					Position = function(): UDim2
-						return UDim2.new(0, 0, 1, sunk() * (PANEL_HEIGHT + 24))
+						return UDim2.new(0, 0, 1, PANEL_SPARE + sunk() * (PANEL_HEIGHT + 24))
 					end,
-					-- taller than it looks: the extra hangs below the screen, so the
-					-- bounce at the top of its rise never shows a gap under it
-					Size = UDim2.new(1, 0, 0, PANEL_HEIGHT + 60),
+					Size = UDim2.new(1, 0, 0, PANEL_HEIGHT + PANEL_SPARE),
 					BackgroundColor3 = Theme.night,
 					BackgroundTransparency = 0.1,
 					Active = true,
 
-					create("UIPadding")({ PaddingBottom = UDim.new(0, 60) }),
+					create("UIPadding")({ PaddingBottom = UDim.new(0, PANEL_SPARE) }),
 					create("Frame")({
 						Name = "Edge",
 						Size = UDim2.new(1, 0, 0, 2),
@@ -378,8 +387,9 @@ local function ShopScreen(props: Props): ScreenGui
 						size = UDim2.fromOffset(196, 73),
 						radius = 14,
 						lip = 7,
-						text = actionText,
+						text = actionShown,
 						textSize = 22,
+						hidden = actionHidden,
 						color = function(): Color3
 							return if props.focus().strong then Theme.gold else Theme.wineLit
 						end,

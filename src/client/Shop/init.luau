@@ -27,7 +27,6 @@ local Showroom = require(script.Showroom)
 local Sfx = require(script.Parent.Ui.Sfx)
 local Theme = require(script.Parent.Ui.Theme)
 
-local derive = Vide.derive
 local source = Vide.source
 
 type Card = ItemCard.Card
@@ -118,7 +117,8 @@ local function tagFor(item: Item, mine: Profile): (string, Color3)
 	return tostring(item.price), Theme.cream
 end
 
-local cards = derive(function(): { Card }
+-- (Plain functions, not Vide.derive: a derive may only be made while a screen is being built.)
+local function cards(): { Card }
 	local list: { Card } = {}
 	local mine = profile()
 	local key = tab()
@@ -145,10 +145,10 @@ local cards = derive(function(): { Card }
 		end
 	end
 	return list
-end)
+end
 
 -- What you are looking at and what the big button will do.
-local focus = derive(function(): ShopScreen.Focus
+local function focus(): ShopScreen.Focus
 	local id = selected()
 	local key = tab()
 	local mine = profile()
@@ -178,7 +178,7 @@ local focus = derive(function(): ShopScreen.Focus
 	end
 	local short = item.price - mine.chips
 	return { name = item.name, detail = ("%d more chips needed"):format(short), action = "GET CHIPS", strong = false }
-end)
+end
 
 local function deny()
 	denied(denied() + 1)

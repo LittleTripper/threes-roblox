@@ -249,6 +249,7 @@ local function Button(props: Props): Frame
 				BackgroundTransparency = 1,
 				FontFace = props.font or Theme.sans,
 				TextScaled = true,
+				TextWrapped = false, -- one line, shrunk to fit
 				Text = props.text,
 				TextColor3 = function(): Color3
 					if not usable() then
