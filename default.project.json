@@ -39,13 +39,13 @@
       "$path": "src/server"
     },
     "ServerStorage": {
-      "$properties": {
-        "SerializedOverrides": {
-          "BinaryString": ""
-        }
-      },
       "$ignoreUnknownInstances": true,
-      "$path": "src/build"
+      "ThreesLobbyBuilder": {
+        "$path": "src/build/ThreesLobbyBuilder.luau"
+      },
+      "ThreesTests": {
+        "$path": "src/tests"
+      }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {

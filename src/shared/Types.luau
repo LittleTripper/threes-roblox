@@ -121,22 +121,45 @@ export type View = {
 }
 
 -- Every rules action answers with the events it caused, or the reason it was refused.
-export type Refusal =
-	"NotSetupPhase"
-	| "NoSuchPlayer"
-	| "AlreadyChosen"
-	| "ChooseExactlyThree"
-	| "InvalidCard"
-	| "NotPlaying"
-	| "NotYourTurn"
-	| "InvalidCards"
-	| "NotInHand"
-	| "MustMatchRank"
-	| "MustOpenWithLowest"
-	| "SevenNeedsLower"
-	| "TooLow"
-	| "PlayYourHandFirst"
-	| "NoCardThere"
-	| "YouCanPlay"
+-- A Refusal is one of these keys, which the client turns into a sentence:
+--   NotSetupPhase  NoSuchPlayer  AlreadyChosen  ChooseExactlyThree  InvalidCard
+--   NotPlaying  NotYourTurn  InvalidCards  NotInHand  MustMatchRank
+--   MustOpenWithLowest  SevenNeedsLower  TooLow  PlayYourHandFirst  NoCardThere  YouCanPlay
+-- (Kept as `string` rather than a union of literals: the type checker widens literal
+-- unions to `string` when they cross a module boundary, which made every caller fail.)
+export type Refusal = string
+
+----------------------------------------------------------------------
+-- What travels over the remotes
+----------------------------------------------------------------------
+
+-- Client -> server, on the Action remote: Action(kind, payload)
+--   "ready"      deal me in (while the table waits)
+--   "newGame"    clear a finished game
+--   "leave"      stand up
+--   "sync"       send me the current state again
+--   "chooseUps"  payload { id, id, id }
+--   "play"       payload { id, ... } (1 to 4 cards of one number)
+--   "flip"       payload slot
+--   "pickup"
+export type ActionKind = "ready" | "newGame" | "leave" | "sync" | "chooseUps" | "play" | "flip" | "pickup"
+
+-- One seat as everyone at the table sees it.
+export type SeatInfo = {
+	name: string,
+	isBot: boolean,
+	empty: boolean, -- nobody there and no game running
+	ready: boolean,
+}
+
+-- Server -> client, on the State remote: State(view, events, names, meta)
+-- `view` is nil while the table waits for a game. `meta.left` means you are no longer seated.
+export type TableMeta = {
+	tableName: string?,
+	seat: number?,
+	waiting: boolean?,
+	seats: { SeatInfo }?,
+	left: boolean?,
+}
 
 return nil

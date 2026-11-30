@@ -1050,16 +1050,12 @@ local leaveButton = make("TextButton", {
 }, root)
 make("UICorner", { CornerRadius = UDim.new(0.4, 0) }, leaveButton)
 make("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 8 }, leaveButton)
-make(
-	"UIPadding",
-	{
-		PaddingTop = UDim.new(0.2, 0),
-		PaddingBottom = UDim.new(0.2, 0),
-		PaddingLeft = UDim.new(0.06, 0),
-		PaddingRight = UDim.new(0.06, 0),
-	},
-	leaveButton
-)
+make("UIPadding", {
+	PaddingTop = UDim.new(0.2, 0),
+	PaddingBottom = UDim.new(0.2, 0),
+	PaddingLeft = UDim.new(0.06, 0),
+	PaddingRight = UDim.new(0.06, 0),
+}, leaveButton)
 leaveButton.Activated:Connect(function()
 	Action:FireServer("leave")
 end)

@@ -9,6 +9,8 @@ A Roblox card game: sit at a table across from toy animals (or friends) and play
 | `src/server` | `ServerScriptService` | Tables, seats, turns |
 | `src/client` | `StarterPlayer.StarterPlayerScripts` | Input, captions, event playback |
 | `src/build` | `ServerStorage` | Edit-time builders (the lobby). Not run in a live game |
+| `src/tests` | `ServerStorage.ThreesTests` | Rule and bot tests. Never sent to players |
+| `dev/` | — | Test helpers that are not synced into the place |
 | `place/Threes.rbxl` | — | Snapshot of the whole place: models, map, lighting |
 
 Rojo manages scripts only. Models, the map and the animals live in the place; the snapshot versions them.

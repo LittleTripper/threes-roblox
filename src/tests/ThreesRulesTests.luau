@@ -1,10 +1,54 @@
---!nonstrict
--- Tests for ThreesRules.  local report = require(this)(Rules, Bot, makeRng)
-return function(Rules, Bot, makeRng)
-	local report = { passed = 0, failed = 0, failures = {}, stats = {} }
+--!strict
+--[[
+	Tests for ThreesRules and ThreesBot.
 
-	local function test(name, fn)
-		local ok, err = pcall(fn)
+		local report = require(game.ServerStorage.ThreesTests.ThreesRulesTests)()
+		print(report.passed, report.failed, report.failures)
+
+	Run from the Studio command bar. It lives in ServerStorage, so it is never sent to players.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local shared = ReplicatedStorage:WaitForChild("Threes")
+local Bot = require(shared.ThreesBot)
+local Rules = require(shared.ThreesRules)
+local Types = require(shared.Types)
+
+type Card = Types.Card
+type GameState = Types.GameState
+type GameEvent = Types.GameEvent
+
+export type Report = {
+	passed: number,
+	failed: number,
+	failures: { string },
+	stats: { games: number, averageTurns: number, maxTurns: number },
+}
+
+-- One seat in a hand-built position. A rank of `false` in downs is an empty slot.
+type SeatSpec = { hand: { number }?, ups: { number }?, downs: { number | false }? }
+type PositionSpec = {
+	players: { SeatSpec },
+	pile: { number }?,
+	draw: { number }?,
+	turn: number?,
+	config: { [string]: any }?,
+}
+
+local function makeRng(seed: number): Types.Rng
+	local random = Random.new(seed)
+	return function(n: number): number
+		return random:NextInteger(1, n)
+	end
+end
+
+return function(): Report
+	local report: Report =
+		{ passed = 0, failed = 0, failures = {}, stats = { games = 0, averageTurns = 0, maxTurns = 0 } }
+
+	local function test(name: string, fn: () -> ())
+		local ok, err = pcall(fn :: () -> ...any)
 		if ok then
 			report.passed += 1
 		else
@@ -13,35 +57,44 @@ return function(Rules, Bot, makeRng)
 		end
 	end
 
-	local function expect(condition, message)
+	local function expect(condition: any, message: string?)
 		if not condition then
 			error(message or "expectation failed", 2)
 		end
 	end
 
 	local nextId = 0
-	local function cards(ranks)
-		local out = {}
+	local function card(rank: number): Card
+		nextId += 1
+		return { id = nextId, rank = rank, suit = ((nextId - 1) % 4) + 1 }
+	end
+
+	local function cards(ranks: { number }?): { Card }
+		local out: { Card } = {}
 		for i, rank in ipairs(ranks or {}) do
-			if rank then
-				nextId += 1
-				out[i] = { id = nextId, rank = rank, suit = ((nextId - 1) % 4) + 1 }
-			else
-				out[i] = false -- an already-used down slot
-			end
+			out[i] = card(rank)
+		end
+		return out
+	end
+
+	-- false marks an already-used face-down slot
+	local function downCards(ranks: { number | false }?): { Card | false }
+		local out: { Card | false } = {}
+		for i, rank in ipairs(ranks or {}) do
+			out[i] = if rank then card(rank) else false
 		end
 		return out
 	end
 
 	-- Build a mid-game position by hand. Ranks: 11 J, 12 Q, 13 K, 14 A.
-	local function position(spec)
+	local function position(spec: PositionSpec): GameState
 		nextId = 100
 		local state = Rules.newGame(#spec.players, makeRng(1), spec.config)
 		for p, def in ipairs(spec.players) do
 			local player = state.players[p]
 			player.hand = cards(def.hand)
 			player.ups = cards(def.ups)
-			player.downs = cards(def.downs)
+			player.downs = downCards(def.downs)
 			for slot = #player.downs + 1, 3 do
 				player.downs[slot] = false
 			end
@@ -55,10 +108,10 @@ return function(Rules, Bot, makeRng)
 		return state
 	end
 
-	local function ids(list, ...)
+	local function ids(list: { Card }, ...: number): { number }
 		local wanted = { ... }
-		local out = {}
-		local used = {}
+		local out: { number } = {}
+		local used: { [number]: boolean } = {}
 		for _, rank in ipairs(wanted) do
 			for _, card in ipairs(list) do
 				if card.rank == rank and not used[card.id] then
@@ -72,8 +125,12 @@ return function(Rules, Bot, makeRng)
 		return out
 	end
 
-	local function hasEvent(events, eventType)
-		for _, event in ipairs(events) do
+	-- The first event of a type in what an action returned (nil if refused or absent).
+	local function hasEvent(outcome: { GameEvent } | Types.Refusal, eventType: Types.EventType): GameEvent?
+		if typeof(outcome) == "string" then
+			return nil
+		end
+		for _, event in ipairs(outcome) do
 			if event.type == eventType then
 				return event
 			end
@@ -81,7 +138,13 @@ return function(Rules, Bot, makeRng)
 		return nil
 	end
 
-	local full = { hand = { 5, 9, 13 }, ups = { 14, 14, 2 }, downs = { 4, 4, 4 } }
+	local function mustHave(outcome: { GameEvent } | Types.Refusal, eventType: Types.EventType): GameEvent
+		local event = hasEvent(outcome, eventType)
+		assert(event, "expected a " .. eventType .. " event")
+		return event
+	end
+
+	local full: SeatSpec = { hand = { 5, 9, 13 }, ups = { 14, 14, 2 }, downs = { 4, 4, 4 } }
 
 	test("deal gives 3 downs and 6 hand cards to 2-5 players", function()
 		for n = 2, 5 do
@@ -124,7 +187,7 @@ return function(Rules, Bot, makeRng)
 			end
 		end
 		expect(state.openingRank == lowest, "opening rank is the lowest non-special")
-		expect(hasEvent(events, "begin").player == opener, "begin event")
+		expect(mustHave(events, "begin").player == opener, "begin event")
 		for _, card in ipairs(state.players[opener].hand) do
 			if card.rank ~= lowest then
 				local okPlay, why = Rules.play(state, opener, { card.id })
@@ -196,7 +259,7 @@ return function(Rules, Bot, makeRng)
 		local ok, events = Rules.play(state, 1, ids(state.players[1].hand, 10))
 		expect(ok, "10 on ace")
 		expect(#state.pile == 0 and #state.burned == 4, "pile burned")
-		expect(hasEvent(events, "burn").reason == "ten", "burn event")
+		expect(mustHave(events, "burn").reason == "ten", "burn event")
 		expect(state.turn == 1, "same player")
 		expect(#state.players[1].hand == 3, "drew back to 3")
 		expect(Rules.play(state, 1, ids(state.players[1].hand, 5, 5)), "plays again, anything")
@@ -211,7 +274,7 @@ return function(Rules, Bot, makeRng)
 		expect(Rules.play(state, 1, ids(state.players[1].hand, 8, 8)), "two 8s")
 		expect(#state.pile == 4, "no burn yet")
 		local ok, events = Rules.play(state, 2, ids(state.players[2].hand, 8))
-		expect(ok and hasEvent(events, "burn").reason == "fourOfAKind", "fourth 8 burns")
+		expect(ok and mustHave(events, "burn").reason == "fourOfAKind", "fourth 8 burns")
 		expect(#state.pile == 0 and state.turn == 2, "player 2 goes again")
 	end)
 
@@ -308,8 +371,9 @@ return function(Rules, Bot, makeRng)
 	test("down cards: a legal flip is played", function()
 		local state = position({ players = { { downs = { 12, 4, 4 } }, full }, pile = { 9 } })
 		local ok, events = Rules.flipDown(state, 1, 1)
-		expect(ok and hasEvent(events, "play").from == "down", "played from down")
-		expect(Rules.topCard(state).rank == 12 and state.turn == 2, "on the pile")
+		expect(ok and mustHave(events, "play").from == "down", "played from down")
+		local top = Rules.topCard(state)
+		expect(top and top.rank == 12 and state.turn == 2, "on the pile")
 		expect(state.players[1].downs[1] == false, "slot emptied")
 		expect(not Rules.flipDown(state, 2, 1), "p2 still has a hand")
 	end)
@@ -323,9 +387,10 @@ return function(Rules, Bot, makeRng)
 	end)
 
 	test("last card wins at once, even a 10", function()
-		local state = position({ players = { { downs = { false, false, 10 } }, full }, pile = { 14 } })
+		local state =
+			position({ players = { { downs = { false, false, 10 } :: { number | false } }, full }, pile = { 14 } })
 		local ok, events = Rules.flipDown(state, 1, 3)
-		expect(ok and hasEvent(events, "win").player == 1, "win event")
+		expect(ok and mustHave(events, "win").player == 1, "win event")
 		expect(state.phase == "over" and state.winner == 1, "game over")
 		expect(not Rules.play(state, 2, ids(state.players[2].hand, 5)), "no moves after the win")
 	end)
@@ -341,7 +406,7 @@ return function(Rules, Bot, makeRng)
 				expect(type(down) == "boolean", "downs are only true/false")
 			end
 		end
-		expect(view.draw == nil and type(view.drawCount) == "number", "draw pile is only a count")
+		expect((view :: any).draw == nil and type(view.drawCount) == "number", "draw pile is only a count")
 		local redacted = Rules.redactEvent({ type = "draw", player = 1, cards = { { id = 1, rank = 5, suit = 1 } } }, 2)
 		expect(redacted.cards == nil and redacted.count == 1, "draw faces hidden from others")
 	end)
@@ -358,15 +423,15 @@ return function(Rules, Bot, makeRng)
 					turns += 1
 					expect(turns < 20000, "game did not finish (seed " .. seed .. ", " .. n .. " players)")
 					local p = state.turn
-					local move = Bot.chooseMove(Rules, state, p, rng)
-					local ok, why = Bot.apply(Rules, state, p, move)
+					local move = Bot.chooseMove(state, p, rng)
+					local ok, why = Bot.apply(state, p, move)
 					expect(ok, "bot made an illegal move: " .. tostring(why))
 
-					if turns % 25 == 0 or state.phase == "over" then
-						local seen, count = {}, 0
-						local function tally(list)
+					if turns % 25 == 0 or (state.phase :: Types.Phase) == "over" then
+						local seen: { [number]: boolean }, count = {}, 0
+						local function tally(list: { Card | false })
 							for _, card in ipairs(list) do
-								if card then
+								if typeof(card) == "table" then
 									expect(not seen[card.id], "duplicate card")
 									seen[card.id] = true
 									count += 1
@@ -384,8 +449,8 @@ return function(Rules, Bot, makeRng)
 						expect(count == 52, "card count is " .. count)
 					end
 				end
-				expect(state.winner ~= nil, "winner")
-				expect(Rules.stage(state, state.winner) == "done", "winner has no cards")
+				local winner = state.winner
+				expect(winner and Rules.stage(state, winner) == "done", "winner has no cards")
 				games += 1
 				totalTurns += turns
 				maxTurns = math.max(maxTurns, turns)

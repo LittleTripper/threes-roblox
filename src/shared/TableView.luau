@@ -142,45 +142,33 @@ local function newCard(card)
 		lineStroke.Color = Color3.fromRGB(212, 198, 168)
 		lineStroke.Parent = line
 		local name = Rules.RANK_NAMES[card.rank]
-		textLabel(
-			{
-				Text = name,
-				TextColor3 = ink,
-				FontFace = RANK_FONT,
-				Size = UDim2.fromScale(0.3, 0.16),
-				Position = UDim2.fromScale(0.08, 0.055),
-			},
-			face
-		)
-		textLabel(
-			{
+		textLabel({
+			Text = name,
+			TextColor3 = ink,
+			FontFace = RANK_FONT,
+			Size = UDim2.fromScale(0.3, 0.16),
+			Position = UDim2.fromScale(0.08, 0.055),
+		}, face)
+		textLabel({
+			Text = SUIT_SYMBOL[card.suit],
+			TextColor3 = ink,
+			Size = UDim2.fromScale(0.22, 0.11),
+			Position = UDim2.fromScale(0.12, 0.21),
+		}, face)
+		textLabel({
+			Text = name,
+			TextColor3 = ink,
+			FontFace = RANK_FONT,
+			Size = UDim2.fromScale(0.8, 0.4),
+			Position = UDim2.fromScale(0.1, 0.27),
+		}, face)
+		if special then
+			textLabel({
 				Text = SUIT_SYMBOL[card.suit],
 				TextColor3 = ink,
-				Size = UDim2.fromScale(0.22, 0.11),
-				Position = UDim2.fromScale(0.12, 0.21),
-			},
-			face
-		)
-		textLabel(
-			{
-				Text = name,
-				TextColor3 = ink,
-				FontFace = RANK_FONT,
-				Size = UDim2.fromScale(0.8, 0.4),
-				Position = UDim2.fromScale(0.1, 0.27),
-			},
-			face
-		)
-		if special then
-			textLabel(
-				{
-					Text = SUIT_SYMBOL[card.suit],
-					TextColor3 = ink,
-					Size = UDim2.fromScale(0.36, 0.15),
-					Position = UDim2.fromScale(0.32, 0.655),
-				},
-				face
-			)
+				Size = UDim2.fromScale(0.36, 0.15),
+				Position = UDim2.fromScale(0.32, 0.655),
+			}, face)
 			local tag = textLabel({
 				Text = special.tag,
 				TextColor3 = BLACK,
@@ -193,26 +181,20 @@ local function newCard(card)
 			tagCorner.CornerRadius = UDim.new(0, 6)
 			tagCorner.Parent = tag
 		else
-			textLabel(
-				{
-					Text = SUIT_SYMBOL[card.suit],
-					TextColor3 = ink,
-					Size = UDim2.fromScale(0.4, 0.19),
-					Position = UDim2.fromScale(0.3, 0.66),
-				},
-				face
-			)
-			textLabel(
-				{
-					Text = name,
-					TextColor3 = ink,
-					FontFace = RANK_FONT,
-					Rotation = 180,
-					Size = UDim2.fromScale(0.3, 0.16),
-					Position = UDim2.fromScale(0.62, 0.785),
-				},
-				face
-			)
+			textLabel({
+				Text = SUIT_SYMBOL[card.suit],
+				TextColor3 = ink,
+				Size = UDim2.fromScale(0.4, 0.19),
+				Position = UDim2.fromScale(0.3, 0.66),
+			}, face)
+			textLabel({
+				Text = name,
+				TextColor3 = ink,
+				FontFace = RANK_FONT,
+				Rotation = 180,
+				Size = UDim2.fromScale(0.3, 0.16),
+				Position = UDim2.fromScale(0.62, 0.785),
+			}, face)
 		end
 	else
 		roundedFace(part, Enum.NormalId.Top, FACE, 40)
@@ -1291,23 +1273,17 @@ function TableView.enter(model, yourSeat)
 			corner.Parent = back
 			plates[p] = {
 				back = back,
-				name = textLabel(
-					{
-						TextColor3 = Color3.new(1, 1, 1),
-						Size = UDim2.fromScale(0.9, 0.76),
-						Position = UDim2.fromScale(0.05, 0.12),
-					},
-					back
-				),
-				info = textLabel(
-					{
-						TextColor3 = Color3.fromRGB(220, 225, 235),
-						Font = Enum.Font.GothamBold,
-						Size = UDim2.fromScale(0.94, 0.26),
-						Position = UDim2.fromScale(0.03, 0.4),
-					},
-					back
-				),
+				name = textLabel({
+					TextColor3 = Color3.new(1, 1, 1),
+					Size = UDim2.fromScale(0.9, 0.76),
+					Position = UDim2.fromScale(0.05, 0.12),
+				}, back),
+				info = textLabel({
+					TextColor3 = Color3.fromRGB(220, 225, 235),
+					Font = Enum.Font.GothamBold,
+					Size = UDim2.fromScale(0.94, 0.26),
+					Position = UDim2.fromScale(0.03, 0.4),
+				}, back),
 				last = textLabel(
 					{ TextColor3 = GOLD, Size = UDim2.fromScale(0.94, 0.3), Position = UDim2.fromScale(0.03, 0.67) },
 					back
