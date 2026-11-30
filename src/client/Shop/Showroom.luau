@@ -11,6 +11,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local shared = ReplicatedStorage:WaitForChild("Threes")
 local Catalog = require(shared:WaitForChild("Catalog"))
@@ -27,6 +28,9 @@ local NAME_FONT = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.F
 
 local Showroom = {}
 
+-- Called when a character on its plinth is tapped, with its item id.
+Showroom.onCharacterTapped = nil :: ((id: string) -> ())?
+
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera :: Camera
 
@@ -36,6 +40,8 @@ local mannequin: Model? = nil
 local turned = 0
 local labels: { BillboardGui } = {}
 local open = false
+local showingCharacters = false
+local ring: Highlight? = nil -- the gold outline round the character you are looking at
 
 local function findShop(): Model?
 	local lobby = workspace:FindFirstChild("ThreesLobby")
@@ -166,6 +172,10 @@ function Showroom.close()
 	open = false
 	RunService:UnbindFromRenderStep(RENDER_STEP)
 	clearMannequin()
+	if ring then
+		ring:Destroy()
+		ring = nil
+	end
 	for _, label in ipairs(labels) do
 		label:Destroy()
 	end
@@ -182,6 +192,10 @@ function Showroom.showKind(kind: Types.ItemKind)
 	end
 	for _, label in ipairs(labels) do
 		label.Enabled = kind == Catalog.CHARACTER
+	end
+	showingCharacters = kind == Catalog.CHARACTER
+	if ring then
+		ring.Adornee = nil
 	end
 	if kind == Catalog.CHARACTER then
 		clearMannequin()
@@ -205,6 +219,14 @@ function Showroom.showItem(item: Item, wearing: { [string]: string })
 		local animal = animalFor(item)
 		if animal then
 			goal = viewOf(animal:GetPivot().Position + Vector3.new(0, 1.8, 0), 13, 1.8, 1.4)
+			local outline = ring or Instance.new("Highlight")
+			outline.FillTransparency = 1
+			outline.OutlineColor = Color3.fromRGB(226, 184, 84)
+			outline.OutlineTransparency = 0.1
+			outline.DepthMode = Enum.HighlightDepthMode.Occluded
+			outline.Adornee = animal
+			outline.Parent = animal
+			ring = outline
 		end
 		return
 	end
@@ -220,6 +242,38 @@ function Showroom.showItem(item: Item, wearing: { [string]: string })
 		Looks.dress(model, look)
 	end
 end
+
+-- Tapping a character on its plinth picks it, the same as tapping its card.
+UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+	if gameProcessed or not open or not showingCharacters then
+		return
+	end
+	local kind = input.UserInputType
+	if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then
+		return
+	end
+	-- the animals cannot be hit by a ray (they are scenery), so judge the tap on the screen:
+	-- the nearest character whose middle is within its own width of the finger
+	local tap = Vector2.new(input.Position.X, input.Position.Y)
+	local nearest: string? = nil
+	local nearestDistance = math.huge
+	for _, item in ipairs(Catalog.ofKind(Catalog.CHARACTER)) do
+		local animal = animalFor(item)
+		if animal then
+			local middle = animal:GetPivot().Position + Vector3.new(0, 2.6, 0)
+			local point, visible = camera:WorldToScreenPoint(middle)
+			local edge = camera:WorldToScreenPoint(middle + camera.CFrame.RightVector * 2)
+			local reach = math.abs(edge.X - point.X) * 1.3
+			local distance = (Vector2.new(point.X, point.Y) - tap).Magnitude
+			if visible and distance < reach and distance < nearestDistance then
+				nearest, nearestDistance = item.id, distance
+			end
+		end
+	end
+	if nearest and Showroom.onCharacterTapped then
+		Showroom.onCharacterTapped(nearest)
+	end
+end)
 
 -- Dresses your copy in exactly what you wear (after buying, wearing or taking off).
 function Showroom.showWearing(wearing: { [string]: string })

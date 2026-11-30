@@ -158,7 +158,7 @@ end
 
 ShopGui.onTab = openTab
 
-ShopGui.onCard = function(id: string)
+local function pick(id: string)
 	selected = id
 	ShopGui.selectCard(id)
 	showFocus()
@@ -167,6 +167,9 @@ ShopGui.onCard = function(id: string)
 		Showroom.showItem(item, profile.wearing)
 	end
 end
+
+ShopGui.onCard = pick
+Showroom.onCharacterTapped = pick
 
 ShopGui.onAction = function()
 	local id = selected
