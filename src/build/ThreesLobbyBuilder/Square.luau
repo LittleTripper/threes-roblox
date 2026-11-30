@@ -122,6 +122,19 @@ local function dressing(parent: Instance)
 	end
 	Street.lamp(parent, Vector3.new(-52, Kit.FLOOR_Y, -24), 0.9)
 	Street.lamp(parent, Vector3.new(-52, Kit.FLOOR_Y, 24), 0.9)
+	-- strings of lights from the fountain lamps out to the lamps at each way in
+	local top = Kit.FLOOR_Y + 12.6
+	local ring = 27 * math.sqrt(0.5)
+	for _, sx in { -1, 1 } do
+		Street.stringLights(parent, Vector3.new(sx * ring, top, -ring), Vector3.new(sx * 11, top, -52), 2.2, 14)
+		Street.stringLights(parent, Vector3.new(sx * ring, top, ring), Vector3.new(sx * 11, top, 50), 2.2, 14)
+		Street.stringLights(parent, Vector3.new(sx * ring, top, -ring), Vector3.new(sx * ring, top, ring), 2.8, 18)
+	end
+	Street.stringLights(parent, Vector3.new(-ring, top, -ring), Vector3.new(ring, top, -ring), 2.8, 18)
+	Street.stringLights(parent, Vector3.new(-ring, top, ring), Vector3.new(ring, top, ring), 2.8, 18)
+	for _, sz in { -1, 1 } do
+		Street.stringLights(parent, Vector3.new(ring, top, sz * ring), Vector3.new(52, top, sz * 10), 2.2, 14)
+	end
 	-- trees toward the corners
 	for i, corner in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 		Street.tree(parent, Vector3.new(corner[1] * 40, Kit.FLOOR_Y, corner[2] * 40), i)

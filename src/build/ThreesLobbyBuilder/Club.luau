@@ -61,7 +61,7 @@ local function shell(parent: Instance)
 		"Floor",
 		Vector3.new(HALF_WIDTH * 2 + 4, 1, DEPTH + 4),
 		Vector3.new(0, Kit.FLOOR_Y - 0.5, midZ),
-		Color3.fromRGB(104, 84, 70),
+		Color3.fromRGB(84, 74, 68),
 		nil,
 		true
 	)
@@ -160,7 +160,7 @@ end
 -- What the square sees: a tall brick front with the club's name in lights over the door.
 local function face(parent: Instance)
 	local frame = Kit.wall(Vector3.new(0, 0, FRONT + 2), Vector3.new(0, 0, 1))
-	local brick = Color3.fromRGB(96, 46, 44)
+	local brick = Color3.fromRGB(78, 40, 40)
 	local width = HALF_WIDTH + 2 - DOOR_HALF
 	for _, sx in { -1, 1 } do
 		local x = sx * (DOOR_HALF + width / 2)

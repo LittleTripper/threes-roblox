@@ -17,7 +17,8 @@ local Street = {}
 local WOOD = Enum.Material.Wood
 local METAL = Enum.Material.Metal
 local NEON = Enum.Material.Neon
-local WINDOW_GLOW = Color3.fromRGB(150, 96, 48) -- neon: kept dim so windows glow without glaring
+local WINDOW_GLOW = Color3.fromRGB(176, 112, 54) -- neon: kept dim so windows glow without glaring
+local CURTAIN = Color3.fromRGB(96, 40, 36)
 local WATER = Color3.fromRGB(70, 150, 190)
 local DEPTH = 8 -- how far a house front reaches back from the square
 
@@ -59,6 +60,20 @@ function Street.window(
 		if lit then NEON else Enum.Material.Glass
 	)
 	pane.Reflectance = if lit then 0 else 0.15
+	if lit then
+		-- drawn-back curtains, so a lit window is a room and not an orange square
+		for _, side in { -1, 1 } do
+			local curtainAt = Kit.place(frame, x + side * width * 0.39, y, 0.14)
+			Kit.block(
+				parent,
+				"Curtain",
+				Vector3.new(width * 0.2, height, 0.27),
+				curtainAt,
+				CURTAIN,
+				Enum.Material.Fabric
+			)
+		end
+	end
 	Kit.block(parent, "WindowBar", Vector3.new(0.16, height, 0.3), Kit.place(frame, x, y, 0.13), trim, WOOD)
 	Kit.block(
 		parent,
@@ -75,6 +90,40 @@ function Street.window(
 		Kit.place(frame, x, y - height / 2 - 0.3, 0.3),
 		Kit.STONE
 	)
+end
+
+-- A window box of flowers. `y` is the height of its top edge.
+function Street.flowerBox(parent: Instance, frame: CFrame, x: number, y: number, width: number, random: Random)
+	Kit.block(
+		parent,
+		"FlowerBox",
+		Vector3.new(width, 0.7, 0.9),
+		Kit.place(frame, x, y - 0.35, 0.75),
+		Kit.WOOD_DARK,
+		WOOD
+	)
+	local petals = { Color3.fromRGB(196, 70, 80), Color3.fromRGB(226, 184, 84), Color3.fromRGB(214, 150, 190) }
+	local clumps = math.max(2, math.floor(width / 1.6))
+	for i = 1, clumps do
+		local cx = x - width / 2 + (i - 0.5) * width / clumps
+		Kit.ball(parent, "Leaves", 1.1, Kit.place(frame, cx, y + 0.15, 0.75), Kit.LEAF)
+		Kit.ball(
+			parent,
+			"Flowers",
+			0.55,
+			Kit.place(frame, cx + 0.2, y + 0.6, 0.9),
+			petals[random:NextInteger(1, #petals)]
+		)
+	end
+end
+
+-- A string of small lights sagging between two points.
+function Street.stringLights(parent: Instance, from: Vector3, to: Vector3, sag: number, count: number)
+	for i = 0, count do
+		local t = i / count
+		local at = from:Lerp(to, t) - Vector3.new(0, math.sin(t * math.pi) * sag, 0)
+		Kit.ball(parent, "StringLight", 0.45, at, if i % 2 == 0 then Kit.GLOW else Color3.fromRGB(240, 170, 100), NEON)
+	end
 end
 
 -- A board with gold lettering. `at` is its centre on the wall.
@@ -220,6 +269,9 @@ function Street.front(parent: Instance, frame: CFrame, x: number, spec: Front, s
 	end
 	if spec.sign then
 		Street.sign(model, frame, x, 9.4, math.min(w - 3, 11), 1.5, spec.sign)
+	end
+	if spec.awning or random:NextNumber() < 0.5 then
+		Street.flowerBox(model, frame, shopX, 1.55, math.min(shopWidth, 7), random)
 	end
 	-- upper floors
 	local columns = math.max(2, math.floor(w / 5.5))

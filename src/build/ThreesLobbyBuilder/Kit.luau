@@ -18,7 +18,7 @@ local Kit = {
 
 	WOOD = Color3.fromRGB(64, 40, 28),
 	WOOD_DARK = Color3.fromRGB(44, 28, 20),
-	PAPER = Color3.fromRGB(150, 134, 110), -- wallpaper
+	PAPER = Color3.fromRGB(122, 106, 90), -- wallpaper
 	PLASTER = Color3.fromRGB(58, 50, 44),
 	BRASS = Color3.fromRGB(184, 146, 74),
 	CREAM = Color3.fromRGB(236, 226, 204),
