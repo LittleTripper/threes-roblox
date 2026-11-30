@@ -11,6 +11,7 @@
 		Scene        which table and seat, and where everything goes
 		CardFactory  what a card looks like
 		Hand         your own cards: layout, springs, taps
+		HandCard     one card in your hand: its look and its state
 		TableCards   the cards on the table that are not in your hand
 		Playback     one moment at a time: a play, a pick-up, a win
 		Motion       cards in flight
