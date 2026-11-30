@@ -18,6 +18,9 @@ local Bot = require(shared.ThreesBot)
 local Rules = require(shared.ThreesRules)
 local Types = require(shared.Types)
 
+local Actions = require(script.Parent.Actions)
+local DoorLamps = require(script.Parent.DoorLamps)
+
 type GameState = Types.GameState
 type GameEvent = Types.GameEvent
 type SeatInfo = Types.SeatInfo
@@ -42,7 +45,6 @@ local TURN_SECONDS = 60 -- time to move before the house moves for you
 local BOT_THINK_SECONDS = 2.2
 local POLL_SECONDS = 0.1
 local MIN_ACTION_GAP = 0.1 -- seconds; faster actions from one player are dropped
-local MAX_IDS = 6 -- most card ids any action carries (setup sends 3, a play at most 4)
 
 type SeatRecord = {
 	part: Seat,
@@ -54,6 +56,7 @@ type SeatRecord = {
 }
 
 type GameTable = {
+	index: number,
 	model: Model,
 	storage: Folder, -- where this table's animals wait while they are not playing
 	seats: { SeatRecord },
@@ -114,14 +117,18 @@ local function broadcast(T: GameTable, events: { GameEvent }?)
 	end
 end
 
--- The animals sit at the table only while they are playing.
+-- The animals sit at the table only while they are playing. The lamps over the room's
+-- door show how many friends are inside.
 local function refreshSeats(T: GameTable)
-	for _, seat in ipairs(T.seats) do
+	local taken: { boolean } = {}
+	for p, seat in ipairs(T.seats) do
 		local botPlays = T.state ~= nil and seat.player == nil
 		seat.bot.Parent = if botPlays then T.model else T.storage
 		seat.part.Disabled = botPlays
 		seat.prompt.Enabled = seat.player == nil and not botPlays
+		taken[p] = seat.player ~= nil
 	end
+	DoorLamps.show(T.index, taken)
 end
 
 local function humanCount(T: GameTable): number
@@ -290,7 +297,7 @@ local function makeTable(index: number, spot: Vector3): GameTable
 	storage.Name = "ThreesBots" .. index
 	storage.Parent = ServerStorage
 
-	local T: GameTable = { model = model, storage = storage, seats = {}, state = nil, token = nil }
+	local T: GameTable = { index = index, model = model, storage = storage, seats = {}, state = nil, token = nil }
 	for p = 1, SEATS do
 		local part = model:WaitForChild("Seat" .. p) :: Seat
 		local prompt = part:FindFirstChildOfClass("ProximityPrompt")
@@ -340,61 +347,6 @@ end
 -- player actions
 ----------------------------------------------------------------------
 
--- A list of whole-number card ids from an untrusted payload, or nil if it is anything else.
-local function cleanIds(payload: unknown): { number }?
-	if typeof(payload) ~= "table" then
-		return nil
-	end
-	local list = payload :: { unknown }
-	local ids: { number } = {}
-	for i = 1, MAX_IDS do
-		local value = list[i]
-		if value == nil then
-			break
-		end
-		if typeof(value) ~= "number" or value % 1 ~= 0 then
-			return nil
-		end
-		ids[i] = value
-	end
-	return ids
-end
-
--- A whole number from an untrusted payload, or nil.
-local function cleanSlot(payload: unknown): number?
-	if typeof(payload) == "number" and payload % 1 == 0 then
-		return payload
-	end
-	return nil
-end
-
--- Runs a rules action for a seated player. Returns nil when the payload is malformed.
-local function applyAction(
-	state: GameState,
-	p: number,
-	kind: string,
-	payload: unknown
-): (boolean?, ({ GameEvent } | Types.Refusal)?)
-	if kind == "chooseUps" or kind == "play" then
-		local ids = cleanIds(payload)
-		if not ids then
-			return nil, nil
-		elseif kind == "chooseUps" then
-			return Rules.chooseUps(state, p, ids)
-		end
-		return Rules.play(state, p, ids)
-	elseif kind == "flip" then
-		local slot = cleanSlot(payload)
-		if not slot then
-			return nil, nil
-		end
-		return Rules.flipDown(state, p, slot)
-	elseif kind == "pickup" then
-		return Rules.pickUp(state, p)
-	end
-	return nil, nil
-end
-
 Action.OnServerEvent:Connect(function(player: Player, kind: unknown, payload: unknown)
 	if typeof(kind) ~= "string" then
 		return
@@ -443,7 +395,7 @@ Action.OnServerEvent:Connect(function(player: Player, kind: unknown, payload: un
 	if not state then
 		return
 	end
-	local ok, outcome = applyAction(state, p, kind, payload)
+	local ok, outcome = Actions.apply(state, p, kind, payload)
 	if ok and typeof(outcome) == "table" then
 		broadcast(T, outcome)
 	elseif ok == false then
