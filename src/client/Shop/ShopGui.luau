@@ -9,6 +9,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local ShopGui = {}
@@ -82,11 +83,24 @@ local function button(parent: Instance, size: UDim2, position: UDim2, color: Col
 	return item
 end
 
+local function sound(id: string, volume: number): Sound
+	local item = Instance.new("Sound")
+	item.SoundId = id
+	item.Volume = volume
+	item.Parent = SoundService
+	return item
+end
+
+-- Roblox's own built-in sounds: nothing to upload
+local clickSound = sound("rbxasset://sounds/clickfast.wav", 0.35)
+local chipSound = sound("rbxasset://sounds/electronicpingshort.wav", 0.3)
+
 -- A button answers the press at once: it dips, then springs back.
 local function springy(item: GuiButton, onTap: () -> ())
 	local scale = Instance.new("UIScale")
 	scale.Parent = item
 	item.MouseButton1Down:Connect(function()
+		clickSound:Play()
 		TweenService:Create(scale, TweenInfo.new(0.06), { Scale = 0.94 }):Play()
 	end)
 	item.MouseButton1Up:Connect(function()
@@ -297,6 +311,7 @@ function ShopGui.toast(text: string)
 		note:Destroy()
 	end)
 	rise:Play()
+	chipSound:Play()
 	-- the coin gives a little flip
 	coin.Rotation = -40
 	TweenService:Create(coin, TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Rotation = 0 })

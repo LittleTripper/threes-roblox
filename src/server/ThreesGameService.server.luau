@@ -131,6 +131,13 @@ local function broadcast(T: GameTable, events: { GameEvent }?)
 	end
 end
 
+-- Whether cards are in play. A finished game still lies on the table until someone clears it,
+-- but it no longer keeps anyone from sitting down.
+local function inPlay(T: GameTable): boolean
+	local state = T.state
+	return state ~= nil and (state.phase :: Types.Phase) ~= "over"
+end
+
 -- A player who wears a character sits as that animal: it takes their chair and their own
 -- avatar is hidden. Everyone else's client then brings it to life like any house animal.
 local function dressSeat(T: GameTable, p: number, seat: SeatRecord)
@@ -167,8 +174,8 @@ local function refreshSeats(T: GameTable)
 		local botPlays = T.state ~= nil and seat.player == nil
 		dressSeat(T, p, seat)
 		seat.bot.Parent = if botPlays then T.model else T.storage
-		seat.part.Disabled = botPlays
-		seat.prompt.Enabled = seat.player == nil and not botPlays
+		seat.part.Disabled = botPlays and inPlay(T)
+		seat.prompt.Enabled = seat.player == nil and not inPlay(T)
 		taken[p] = seat.player ~= nil
 	end
 	DoorLamps.show(T.index, taken)
@@ -295,6 +302,7 @@ local function runGame(T: GameTable)
 	local winner = state.winner
 	if running() and winner then
 		payOut(T, winner)
+		refreshSeats(T) -- the game is over: the empty chairs can be taken again
 	end
 end
 
@@ -304,14 +312,18 @@ end
 
 local function sit(T: GameTable, p: number, player: Player): boolean
 	local seat = T.seats[p]
-	if seat.player or seatOf[player] or T.state ~= nil then
+	if seat.player or seatOf[player] or inPlay(T) then
 		return false
 	end
 	seat.player = player
 	seat.ready = false
 	seatOf[player] = { table = T, seat = p }
-	refreshSeats(T)
-	broadcast(T)
+	if T.state then
+		backToWaiting(T) -- a friend joining clears the finished game so everyone can deal again
+	else
+		refreshSeats(T)
+		broadcast(T)
+	end
 	return true
 end
 
@@ -380,7 +392,7 @@ local function makeTable(index: number, spot: Vector3): GameTable
 		prompt.Triggered:Connect(function(player: Player)
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			local free = not T.seats[p].player and not seatOf[player] and T.state == nil
+			local free = not T.seats[p].player and not seatOf[player] and not inPlay(T)
 			if humanoid and humanoid.Health > 0 and free then
 				part:Sit(humanoid)
 			end
