@@ -36,8 +36,23 @@ local function takeDown(p: number, slot: number): CFrame
 	return Scene.slotPose(p, slot, false)
 end
 
+local BIG_PILE = 5 -- cards: taking this many or more is worth a chuckle from the others
+
+-- Every animal at the table but seat `p` reacts. (The seat itself is told by the client
+-- script, which knows whose move it was.)
+local function others(p: number, emote: Animals.Emote)
+	for seat = 1, Scene.seatCount do
+		if seat ~= p then
+			Animals.emote(seat, emote)
+		end
+	end
+end
+
 local function showPlay(event: GameEvent)
 	local p = event.player
+	if event.from == "down" then
+		others(p, "lean") -- a blind card: everyone wants to see it
+	end
 	for _, card in ipairs(event.cards or {}) do
 		local from: CFrame
 		if event.from == "down" then
@@ -66,6 +81,9 @@ end
 
 local function showBurn(event: GameEvent)
 	Effects.cue("clear")
+	if event.reason == "fourOfAKind" then
+		others(event.player, "gasp")
+	end
 	local target = Scene.pileTopPosition()
 	if event.reason == "ten" then
 		Effects.lightning(target)
@@ -84,6 +102,7 @@ local function showFlipFail(event: GameEvent)
 	end
 	local part = TableCards.place(CardFactory.new(card), takeDown(event.player, event.slot or 1))
 	Animals.gesture(event.player)
+	others(event.player, "lean")
 	local held = CFrame.lookAt(Scene.pileTopPosition() + Vector3.new(0, 3.2, 0), Seat.eye())
 		* CFrame.Angles(math.rad(-90), 0, 0)
 		* CFrame.Angles(0, math.pi / 2, 0)
@@ -98,6 +117,9 @@ end
 
 local function showPickup(event: GameEvent)
 	local p = event.player
+	if #TableCards.pile >= BIG_PILE then
+		others(p, "giggle")
+	end
 	if p == Scene.you then
 		-- your real cards lift straight off the pile when your hand is next set
 		Hand.liftOffFrom(Scene.flat(Scene.yourFrame(), 0.4, 0.3, -0.3, true, 0))
@@ -157,7 +179,7 @@ local function showWin(event: GameEvent)
 		Looks.celebrate(effects, Scene.pileTopPosition() + Vector3.new(0, 2, 0), moment)
 	end
 	for seat = 1, Scene.seatCount do
-		Animals.emote(seat, if seat == event.player then "happy" else "sad")
+		Animals.emote(seat, if seat == event.player then "cheer" else "shake")
 	end
 end
 

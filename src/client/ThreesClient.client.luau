@@ -122,7 +122,7 @@ local function playEvents(events: { GameEvent })
 				TableView.react(who, "happy")
 			end
 		elseif event.type == "burn" then
-			TableView.react(who, "happy")
+			TableView.react(who, "cheer")
 			TableView.play(event)
 			task.wait(BURN_PAUSE)
 		elseif event.type == "flipFail" then

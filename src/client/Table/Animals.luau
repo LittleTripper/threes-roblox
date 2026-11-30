@@ -9,6 +9,7 @@
 ]]
 
 local AnimalRig = require(script.Parent.Parent.AnimalRig)
+local Emotes = require(script.Parent.Emotes)
 local Scene = require(script.Parent.Scene)
 
 local EYE_HEIGHT = AnimalRig.EYE_HEIGHT
@@ -17,22 +18,20 @@ local LOOK_RATE = 5 -- how quickly a head follows what it is watching
 local LOOK_YAW_MAX = 0.85
 local LOOK_UP_MAX, LOOK_DOWN_MAX = 0.3, 0.45
 local TOWARD_YOU = 0.32 -- part of every look that stays turned to your seat, so no one shows you their back
-local ARM_SECONDS, HOP_SECONDS, SLUMP_SECONDS = 0.45, 0.8, 1.4
+local ARM_SECONDS = 0.45
 local ARM_SWING = math.rad(58)
-local HOP_HEIGHT = 0.45
-local SLUMP_LEAN = math.rad(9)
 local BLINK_SECONDS = 0.12
 
-export type Mood = "happy" | "sad"
+export type Emote = Emotes.Emote
 
 type Animal = {
 	model: Model,
 	rig: AnimalRig.Rig,
 	yaw: number,
 	pitch: number,
-	arm: number, -- each of these runs from 1 down to 0 while its gesture plays
-	hop: number,
-	slump: number,
+	arm: number, -- runs from 1 down to 0 while the card-throwing swing plays
+	emote: Emotes.Move?, -- the reaction now playing, and how far through it is (0 to 1)
+	emoteAt: number,
 	blinkUntil: number,
 	nextBlink: number,
 	seed: number,
@@ -65,8 +64,8 @@ local function find(p: number): Animal?
 		yaw = 0,
 		pitch = 0,
 		arm = 0,
-		hop = 0,
-		slump = 0,
+		emote = nil,
+		emoteAt = 0,
 		blinkUntil = 0,
 		nextBlink = os.clock() + 1 + math.random() * 4,
 		seed = math.random() * 10,
@@ -88,15 +87,12 @@ function Animals.gesture(p: number)
 	end
 end
 
--- "happy" hops; "sad" slumps forward.
-function Animals.emote(p: number, mood: Mood)
+-- Seat p's animal reacts (see Emotes). A new reaction replaces one still playing.
+function Animals.emote(p: number, emote: Emotes.Emote)
 	local animal = find(p)
 	if animal then
-		if mood == "happy" then
-			animal.hop = 1
-		else
-			animal.slump = 1
-		end
+		animal.emote = Emotes.move(emote)
+		animal.emoteAt = 0
 	end
 end
 
@@ -144,25 +140,32 @@ function Animals.step(dt: number, yourEye: Vector3)
 			animal.yaw += (goalYaw - animal.yaw) * follow
 			animal.pitch += (goalPitch - animal.pitch) * follow
 			animal.arm = math.max(0, animal.arm - dt / ARM_SECONDS)
-			animal.hop = math.max(0, animal.hop - dt / HOP_SECONDS)
-			animal.slump = math.max(0, animal.slump - dt / SLUMP_SECONDS)
+
+			-- the reaction now playing, if any, is added to the resting pose
+			local react: AnimalRig.Pose = {}
+			local emote = animal.emote
+			if emote then
+				animal.emoteAt += dt / emote.seconds
+				if animal.emoteAt >= 1 then
+					animal.emote = nil
+				else
+					react = emote.pose(animal.emoteAt)
+				end
+			end
 
 			local sway = math.sin(now * 0.8 + animal.seed)
 			local breathe = math.sin(now * 1.7 + animal.seed)
-			local hopping = animal.hop > 0
-			local hop = if hopping then math.abs(math.sin(animal.hop * math.pi * 2)) * HOP_HEIGHT else 0
-			local wobble = if hopping then math.sin(animal.hop * math.pi * 4) * 0.12 else 0
-			local slump = math.sin(animal.slump * math.pi)
-
+			local throw = math.sin(animal.arm * math.pi) * ARM_SWING
 			AnimalRig.apply(animal.rig, {
-				lift = hop,
-				lean = SLUMP_LEAN * slump,
+				lift = react.lift,
+				lean = react.lean,
 				sway = math.rad(1.2) * sway,
 				nod = breathe * 0.025,
-				yaw = animal.yaw,
-				pitch = animal.pitch - slump * 0.4,
-				tilt = math.rad(2.5) * sway + wobble,
-				armR = math.sin(animal.arm * math.pi) * ARM_SWING,
+				yaw = animal.yaw + (react.yaw or 0),
+				pitch = animal.pitch + (react.pitch or 0),
+				tilt = math.rad(2.5) * sway + (react.tilt or 0),
+				armR = math.max(throw, react.armR or 0),
+				armL = react.armL,
 			})
 
 			if now > animal.nextBlink then

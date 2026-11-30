@@ -307,10 +307,10 @@ function Table.play(event: GameEvent)
 	Playback.play(event)
 end
 
--- Seat p's animal reacts: "happy" hops, "sad" slumps.
-function Table.react(p: number, mood: Animals.Mood)
+-- Seat p's animal reacts (see Table/Emotes).
+function Table.react(p: number, emote: Animals.Emote)
 	if Scene.entered and p ~= Scene.you then
-		Animals.emote(p, mood)
+		Animals.emote(p, emote)
 	end
 end
 
