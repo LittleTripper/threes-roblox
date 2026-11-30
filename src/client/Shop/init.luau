@@ -3,8 +3,11 @@
 	Shop — the wardrobe as the player uses it.
 
 	Ties together what you own (the profile the server sends), what the shop
-	sells (Catalog), the screen (ShopGui) and the room (Showroom). Every request
+	sells (Catalog), the screen (ShopScreen) and the room (Showroom). Every request
 	to buy or wear goes to the server; nothing here changes what you own.
+
+	The state lives here as Vide sources. The screen is described once from them
+	and follows every change by itself; this module never touches a GUI object.
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -15,10 +18,19 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("Threes")
 local Catalog = require(shared:WaitForChild("Catalog"))
 local Types = require(shared:WaitForChild("Types"))
+local Vide = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Vide"))
 
-local ShopGui = require(script.ShopGui)
+local ItemCard = require(script.ItemCard)
+local Purse = require(script.Purse)
+local ShopScreen = require(script.ShopScreen)
 local Showroom = require(script.Showroom)
+local Sfx = require(script.Parent.Ui.Sfx)
+local Theme = require(script.Parent.Ui.Theme)
 
+local derive = Vide.derive
+local source = Vide.source
+
+type Card = ItemCard.Card
 type Item = Types.Item
 type Profile = Types.Profile
 type ProfileNote = Types.ProfileNote
@@ -27,6 +39,8 @@ local remotes = shared:WaitForChild("Remotes")
 local WardrobeRemote = remotes:WaitForChild("Wardrobe") :: RemoteEvent
 local ProfileRemote = remotes:WaitForChild("Profile") :: RemoteEvent
 
+local CUT_SECONDS = 0.22 -- the screen is black this long either side of the camera's jump
+local DENY_THEN_CHIPS_SECONDS = 0.45 -- after the "no" shake, the chips tab opens
 local CHIPS_TAB = "chips"
 local TABS = {
 	{ key = Catalog.CHARACTER, text = "CHARACTERS" },
@@ -65,10 +79,20 @@ local SWATCH: { [string]: Color3 } = {
 local Shop = {}
 
 local player = Players.LocalPlayer
-local profile: Profile = { chips = 0, owned = {}, wearing = {}, receipts = {} }
-local isOpen = false
-local tab: string = Catalog.CHARACTER
-local selected: string? = nil -- an item id, or a chip pack's product id as a string
+
+-- What the screen shows. The screen reads these; only this module writes them.
+local profile = source({ chips = 0, owned = {}, wearing = {}, receipts = {} } :: Profile)
+local isOpen = source(false)
+local tab = source(Catalog.CHARACTER :: string)
+local selected = source(nil :: string?) -- an item id, or a chip pack's product id as a string
+local atTable = source(player:GetAttribute("AtTable") == true)
+local covered = source(false) -- black over everything, for the camera's jump
+local rulesOpen = source(false)
+local deal = source(0) -- changes when the row of cards is dealt out again
+local denied = source(0) -- changes when something was not allowed
+local bought = source(nil :: string?) -- "<item id>#<serial>" for the thing just bought
+local earned = source(nil :: Purse.Earned?)
+local serial = 0
 
 local function setControls(enabled: boolean)
 	GuiService.TouchControlsEnabled = enabled
@@ -85,98 +109,106 @@ local function setControls(enabled: boolean)
 	end
 end
 
-local function tagFor(item: Item): (string, Color3)
-	if profile.wearing[item.kind] == item.id then
-		return "WEARING", ShopGui.GOLD
-	elseif profile.owned[item.id] then
-		return "OWNED", ShopGui.MUTED
+local function tagFor(item: Item, mine: Profile): (string, Color3)
+	if mine.wearing[item.kind] == item.id then
+		return "WEARING", Theme.gold
+	elseif mine.owned[item.id] then
+		return "OWNED", Theme.muted
 	end
-	return tostring(item.price), ShopGui.CREAM
+	return tostring(item.price), Theme.cream
 end
 
-local function showCards()
-	local cards: { ShopGui.Card } = {}
-	if tab == CHIPS_TAB then
+local cards = derive(function(): { Card }
+	local list: { Card } = {}
+	local mine = profile()
+	local key = tab()
+	if key == CHIPS_TAB then
 		for _, pack in ipairs(Catalog.CHIP_PACKS) do
-			table.insert(cards, {
+			table.insert(list, {
 				id = tostring(pack.product),
 				title = pack.name,
 				tag = ("%d for R$ %d"):format(pack.chips, pack.robux),
-				tagColor = ShopGui.CREAM,
-				swatch = ShopGui.GOLD,
+				tagColor = Theme.cream,
+				swatch = Theme.gold,
 			})
 		end
 	else
-		for _, item in ipairs(Catalog.ofKind(tab)) do
-			local tag, color = tagFor(item)
-			table.insert(cards, {
+		for _, item in ipairs(Catalog.ofKind(key)) do
+			local tag, color = tagFor(item, mine)
+			table.insert(list, {
 				id = item.id,
 				title = item.name,
 				tag = tag,
 				tagColor = color,
-				swatch = SWATCH[item.id] or (item.tint and item.tint.fur) or ShopGui.GOLD,
+				swatch = SWATCH[item.id] or (item.tint and item.tint.fur) or Theme.gold,
 			})
 		end
 	end
-	ShopGui.setCards(cards)
-	ShopGui.selectCard(selected)
-end
+	return list
+end)
 
--- Says what you are looking at and what the big button will do.
-local function showFocus()
-	local id = selected
+-- What you are looking at and what the big button will do.
+local focus = derive(function(): ShopScreen.Focus
+	local id = selected()
+	local key = tab()
+	local mine = profile()
 	local item = if id then Catalog.item(id) else nil
-	local pack = if id and tab == CHIPS_TAB then Catalog.pack(tonumber(id) or 0) else nil
+	local pack = if id and key == CHIPS_TAB then Catalog.pack(tonumber(id) or 0) else nil
 	if pack then
-		ShopGui.setFocus(("%d chips"):format(pack.chips), "", ("R$ %d"):format(pack.robux), true)
+		return {
+			name = ("%d chips"):format(pack.chips),
+			detail = "",
+			action = ("R$ %d"):format(pack.robux),
+			strong = true,
+		}
 	elseif not item then
-		local title = if tab == CHIPS_TAB then "Chips" else ""
-		ShopGui.setFocus(title, KIND_HINT[tab] or "", "", false)
-	elseif profile.wearing[item.kind] == item.id then
-		ShopGui.setFocus(item.name, "you are wearing this", "TAKE OFF", false)
-	elseif profile.owned[item.id] then
-		ShopGui.setFocus(item.name, KIND_HINT[item.kind] or "", "WEAR", true)
-	elseif profile.chips >= item.price then
-		ShopGui.setFocus(item.name, KIND_HINT[item.kind] or "", ("BUY  %d"):format(item.price), true)
-	else
-		local short = item.price - profile.chips
-		ShopGui.setFocus(item.name, ("%d more chips needed"):format(short), "GET CHIPS", false)
+		local title = if key == CHIPS_TAB then "Chips" else ""
+		return { name = title, detail = KIND_HINT[key] or "", action = "", strong = false }
+	elseif mine.wearing[item.kind] == item.id then
+		return { name = item.name, detail = "you are wearing this", action = "TAKE OFF", strong = false }
+	elseif mine.owned[item.id] then
+		return { name = item.name, detail = KIND_HINT[item.kind] or "", action = "WEAR", strong = true }
+	elseif mine.chips >= item.price then
+		return {
+			name = item.name,
+			detail = KIND_HINT[item.kind] or "",
+			action = ("BUY  %d"):format(item.price),
+			strong = true,
+		}
 	end
+	local short = item.price - mine.chips
+	return { name = item.name, detail = ("%d more chips needed"):format(short), action = "GET CHIPS", strong = false }
+end)
+
+local function deny()
+	denied(denied() + 1)
+	Sfx.play("deny")
 end
 
 local function openTab(key: string)
-	tab = key
-	selected = nil
-	ShopGui.selectTab(key)
-	showCards()
-	showFocus()
+	tab(key)
+	selected(nil)
+	deal(deal() + 1)
 	if key ~= CHIPS_TAB then
 		Showroom.showKind(key)
-		Showroom.showWearing(profile.wearing)
+		Showroom.showWearing(profile().wearing)
 	end
 end
-
-ShopGui.onTab = openTab
 
 local function pick(id: string)
-	selected = id
-	ShopGui.selectCard(id)
-	showFocus()
+	selected(id)
 	local item = Catalog.item(id)
-	if item and tab ~= CHIPS_TAB then
-		Showroom.showItem(item, profile.wearing)
+	if item and tab() ~= CHIPS_TAB then
+		Showroom.showItem(item, profile().wearing)
 	end
 end
 
-ShopGui.onCard = pick
-Showroom.onCharacterTapped = pick
-
-ShopGui.onAction = function()
-	local id = selected
+local function act()
+	local id = selected()
 	if not id then
 		return
 	end
-	if tab == CHIPS_TAB then
+	if tab() == CHIPS_TAB then
 		local product = tonumber(id)
 		if product then
 			MarketplaceService:PromptProductPurchase(player, product)
@@ -187,64 +219,96 @@ ShopGui.onAction = function()
 	if not item then
 		return
 	end
-	if profile.wearing[item.kind] == item.id then
+	local mine = profile()
+	if mine.wearing[item.kind] == item.id then
 		WardrobeRemote:FireServer("wear", item.kind, nil)
-	elseif profile.owned[item.id] then
+	elseif mine.owned[item.id] then
 		WardrobeRemote:FireServer("wear", item.kind, item.id)
-	elseif profile.chips >= item.price then
+	elseif mine.chips >= item.price then
 		WardrobeRemote:FireServer("buy", item.id)
 	else
-		openTab(CHIPS_TAB)
+		-- a "no" you can feel, then the way to fix it
+		deny()
+		task.delay(DENY_THEN_CHIPS_SECONDS, function()
+			if isOpen() and selected() == id then
+				openTab(CHIPS_TAB)
+			end
+		end)
 	end
 end
 
+-- Runs `during` behind a black screen, so the camera's jump is never seen.
+local function cut(during: () -> ())
+	covered(true)
+	task.wait(CUT_SECONDS)
+	during()
+	task.wait(0.05)
+	covered(false)
+end
+
+local busy = false -- a cut is under way
+
 function Shop.open()
-	if isOpen or player:GetAttribute("AtTable") then
+	if isOpen() or busy or atTable() then
 		return
 	end
-	isOpen = true
+	busy = true
+	rulesOpen(false)
 	setControls(false)
-	ShopGui.cut(function()
-		if not Showroom.open() then
-			isOpen = false
+	Sfx.play("whoosh")
+	cut(function()
+		if Showroom.open() then
+			isOpen(true)
+			openTab(Catalog.CHARACTER)
+		else
 			setControls(true)
-			return
 		end
-		ShopGui.setOpen(true)
-		openTab(Catalog.CHARACTER)
 	end)
+	busy = false
 end
 
 function Shop.close()
-	if not isOpen then
+	if not isOpen() or busy then
 		return
 	end
-	isOpen = false
-	ShopGui.cut(function()
-		ShopGui.setOpen(false)
+	busy = true
+	Sfx.play("whoosh")
+	cut(function()
+		isOpen(false)
 		Showroom.close()
 		setControls(true)
 	end)
+	busy = false
 end
 
-ShopGui.onOpen = Shop.open
-ShopGui.onClose = Shop.close
+Showroom.onCharacterTapped = pick
 
 ProfileRemote.OnClientEvent:Connect(function(newProfile: Profile, note: ProfileNote?)
-	profile = newProfile
-	ShopGui.setChips(profile.chips)
-	if note and note.earned then
-		ShopGui.toast(("+%d"):format(note.earned))
+	local old = profile()
+	profile(newProfile)
+	serial += 1
+	for id in newProfile.owned do
+		if not old.owned[id] and Catalog.item(id) and isOpen() then
+			bought(id .. "#" .. serial)
+			Sfx.play("coin", { speed = 1.25 })
+		end
 	end
-	if isOpen then
-		showCards()
-		showFocus()
-		Showroom.showWearing(profile.wearing)
+	if note and note.earned then
+		earned({ amount = note.earned, serial = serial })
+	end
+	if note and note.refused then
+		deny()
+	end
+	if isOpen() then
+		Showroom.showWearing(newProfile.wearing)
 	end
 end)
 
 player:GetAttributeChangedSignal("AtTable"):Connect(function()
-	ShopGui.setCanOpen(not player:GetAttribute("AtTable"))
+	atTable(player:GetAttribute("AtTable") == true)
+	if atTable() then
+		rulesOpen(false)
+	end
 end)
 
 -- Anything else on this client can open or close the shop by setting this on the player
@@ -270,7 +334,43 @@ local function watchStage()
 end
 
 function Shop.start()
-	ShopGui.setTabs(TABS)
+	Vide.mount(function()
+		return ShopScreen({
+			tabs = TABS,
+			chips = function(): number
+				return profile().chips
+			end,
+			open = isOpen,
+			tab = tab,
+			selected = selected,
+			cards = cards,
+			focus = focus,
+			atTable = atTable,
+			covered = covered,
+			rulesOpen = rulesOpen,
+			deal = deal,
+			denied = denied,
+			bought = bought,
+			earned = earned,
+			onOpen = function()
+				task.spawn(Shop.open)
+			end,
+			onClose = function()
+				task.spawn(Shop.close)
+			end,
+			onTab = function(key: string)
+				if key ~= tab() then
+					Sfx.play("tab")
+					openTab(key)
+				end
+			end,
+			onCard = pick,
+			onAction = act,
+			onRules = function(open: boolean)
+				rulesOpen(open)
+			end,
+		})
+	end, player:WaitForChild("PlayerGui"))
 	task.spawn(watchStage)
 	WardrobeRemote:FireServer("sync")
 end

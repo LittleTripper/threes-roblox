@@ -27,7 +27,10 @@
           "BinaryString": ""
         }
       },
-      "$ignoreUnknownInstances": true
+      "$ignoreUnknownInstances": true,
+      "Packages": {
+        "$path": "src/packages"
+      }
     },
     "ServerScriptService": {
       "$properties": {
