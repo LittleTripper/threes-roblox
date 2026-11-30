@@ -186,7 +186,11 @@ end
 -- static layout
 ----------------------------------------------------------------------
 
-local root = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = COLOR.table, BackgroundTransparency = 1, BorderSizePixel = 0 }, gui)
+local root = make(
+	"Frame",
+	{ Size = UDim2.fromScale(1, 1), BackgroundColor3 = COLOR.table, BackgroundTransparency = 1, BorderSizePixel = 0 },
+	gui
+)
 local opponents = row({ Position = UDim2.fromScale(0.02, 0.03), Size = UDim2.fromScale(0.96, 0.25) }, root, 0.02)
 opponents.Visible = false
 local center = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, root)
@@ -340,7 +344,11 @@ local function say(text)
 end
 
 local function shake(button)
-	local tween = TweenService:Create(button, TweenInfo.new(0.06, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 3, true), { Rotation = 8 })
+	local tween = TweenService:Create(
+		button,
+		TweenInfo.new(0.06, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 3, true),
+		{ Rotation = 8 }
+	)
 	tween:Play()
 end
 
@@ -483,7 +491,9 @@ local function bigText(text, color, seconds)
 	banner.Rotation = 0
 	bannerScale.Scale = 0.2
 	banner.Visible = true
-	TweenService:Create(bannerScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService
+		:Create(bannerScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+		:Play()
 	task.wait(seconds)
 	banner.Visible = false
 end
@@ -584,7 +594,7 @@ local function playEvents(events)
 			elseif rank == CONFIG.lowRank then
 				teach("seven", "after a 7 the next card must be 7 or lower")
 			elseif #event.cards >= 2 then
-				teach("multi", "same number? tap them all, then double tap one")
+				teach("multi", "same number? tap the stack again to pull out another")
 			end
 			if #event.cards >= 2 and rank ~= CONFIG.burnRank then
 				bigText(#event.cards .. "x", COLOR.gold, 0.55)
@@ -719,29 +729,6 @@ local function onHandCard(card, button)
 				end
 			end)
 		end
-	elseif view.phase == "play" then
-		if view.turn ~= view.you then
-			say("Wait for your turn.")
-			return
-		end
-		if not isLegal(card.rank) then
-			TableView.shakeCard(card.id)
-			say(whyNot(card.rank))
-			return
-		end
-		if selected[card.id] then
-			selected[card.id] = nil
-		else
-			for id in pairs(selected) do
-				for _, other in ipairs(me.hand) do
-					if other.id == id and other.rank ~= card.rank then
-						selected[id] = nil
-					end
-				end
-			end
-			selected[card.id] = true
-		end
-		render()
 	end
 end
 
@@ -893,7 +880,7 @@ local function renderCaption()
 			-- the 7 rule is always spelled out because it runs backwards
 			local top = view.pileTop[#view.pileTop]
 			if playsMade < 2 then
-				tip = "double tap a card to play it"
+				tip = "tap a card to pull it out, tap it again to play"
 			elseif top and top.rank == CONFIG.lowRank then
 				tip = "play a 7 or lower"
 			elseif playsMade < 8 then
@@ -959,7 +946,6 @@ TableView.onPileTapped = function()
 	end)
 end
 
-
 local function handCard(cardId)
 	if not view then
 		return nil
@@ -972,35 +958,68 @@ local function handCard(cardId)
 	return nil
 end
 
--- One tap picks a card up or puts it back.
-TableView.onCardTapped = function(cardId)
-	local card = handCard(cardId)
-	if card then
-		onHandCard(card)
+-- Plays every pulled-out card. They all share one number: pulling a card of another
+-- number puts the others back.
+local function playPulled()
+	local ids = {}
+	local rank = nil
+	for _, card in ipairs(view.players[view.you].hand or {}) do
+		if selected[card.id] then
+			table.insert(ids, card.id)
+			rank = card.rank
+		end
 	end
+	if #ids == 0 then
+		return
+	end
+	local myTurn = view.phase == "play" and view.turn == view.you
+	if not (myTurn and isLegal(rank)) then
+		for _, id in ipairs(ids) do
+			TableView.shakeCard(id)
+		end
+		return
+	end
+	playsMade += 1
+	selected = {}
+	TableView.anticipate(ids)
+	Action:FireServer("play", ids)
 end
 
--- Two quick taps in the same spot play that card, with every card of the same
--- number you had already picked up. TableView decides what counts as a double tap.
-TableView.onCardDoubleTapped = function(cardId)
+-- Pulls one card out of its stack, ready to play. Cards of a different number go back.
+local function pull(card)
+	for _, other in ipairs(view.players[view.you].hand or {}) do
+		if selected[other.id] and other.rank ~= card.rank then
+			selected[other.id] = nil
+		end
+	end
+	selected[card.id] = true
+	render()
+end
+
+-- No timing anywhere: tap a stack to pull a card out, tap the pulled-out card (or the
+-- stack once it has nothing left to pull) to play.
+TableView.onCardTapped = function(cardId, where)
 	local card = handCard(cardId)
 	if not card then
 		return
 	end
-	local myTurn = view.phase == "play" and view.turn == view.you
-	if not (myTurn and isLegal(card.rank)) then
-		TableView.shakeCard(cardId)
-		return
-	end
-	local ids = { card.id }
-	for _, other in ipairs(view.players[view.you].hand or {}) do
-		if other.id ~= card.id and selected[other.id] and other.rank == card.rank then
-			table.insert(ids, other.id)
+	if view.phase == "setup" then
+		onHandCard(card)
+	elseif view.phase == "play" then
+		if where == "hand" then
+			pull(card)
+		else
+			playPulled()
 		end
 	end
-	playsMade += 1
-	TableView.anticipate(ids)
-	Action:FireServer("play", ids)
+end
+
+-- A tap on bare felt puts pulled-out cards back.
+TableView.onMissTapped = function()
+	if view and view.phase == "play" and next(selected) then
+		selected = {}
+		render()
+	end
 end
 
 TableView.onDownTapped = function(slot)
@@ -1031,7 +1050,16 @@ local leaveButton = make("TextButton", {
 }, root)
 make("UICorner", { CornerRadius = UDim.new(0.4, 0) }, leaveButton)
 make("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 8 }, leaveButton)
-make("UIPadding", { PaddingTop = UDim.new(0.2, 0), PaddingBottom = UDim.new(0.2, 0), PaddingLeft = UDim.new(0.06, 0), PaddingRight = UDim.new(0.06, 0) }, leaveButton)
+make(
+	"UIPadding",
+	{
+		PaddingTop = UDim.new(0.2, 0),
+		PaddingBottom = UDim.new(0.2, 0),
+		PaddingLeft = UDim.new(0.06, 0),
+		PaddingRight = UDim.new(0.06, 0),
+	},
+	leaveButton
+)
 leaveButton.Activated:Connect(function()
 	Action:FireServer("leave")
 end)

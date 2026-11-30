@@ -56,8 +56,8 @@ local DECK_CARD = 0.014 -- thickness of one card in the draw stack
 local HAND_ROW = 5.3 -- how far from the table's centre your hand lies
 -- turns a flat card so its face looks at the camera and reads upright
 local HELD = CFrame.fromMatrix(Vector3.zero, Vector3.new(0, -1, 0), Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0))
-TableView.onCardTapped = nil -- function(cardId)
-TableView.onCardDoubleTapped = nil -- function(cardId)
+TableView.onCardTapped = nil -- function(cardId, where): where is "hand" | "staged" | "spent" | "slot"
+TableView.onMissTapped = nil -- function(): a tap that hit nothing
 TableView.onDownTapped = nil -- function(slot)
 TableView.onDeckTapped = nil -- function()
 TableView.onPileTapped = nil -- function()
@@ -142,11 +142,45 @@ local function newCard(card)
 		lineStroke.Color = Color3.fromRGB(212, 198, 168)
 		lineStroke.Parent = line
 		local name = Rules.RANK_NAMES[card.rank]
-		textLabel({ Text = name, TextColor3 = ink, FontFace = RANK_FONT, Size = UDim2.fromScale(0.3, 0.16), Position = UDim2.fromScale(0.08, 0.055) }, face)
-		textLabel({ Text = SUIT_SYMBOL[card.suit], TextColor3 = ink, Size = UDim2.fromScale(0.22, 0.11), Position = UDim2.fromScale(0.12, 0.21) }, face)
-		textLabel({ Text = name, TextColor3 = ink, FontFace = RANK_FONT, Size = UDim2.fromScale(0.8, 0.4), Position = UDim2.fromScale(0.1, 0.27) }, face)
+		textLabel(
+			{
+				Text = name,
+				TextColor3 = ink,
+				FontFace = RANK_FONT,
+				Size = UDim2.fromScale(0.3, 0.16),
+				Position = UDim2.fromScale(0.08, 0.055),
+			},
+			face
+		)
+		textLabel(
+			{
+				Text = SUIT_SYMBOL[card.suit],
+				TextColor3 = ink,
+				Size = UDim2.fromScale(0.22, 0.11),
+				Position = UDim2.fromScale(0.12, 0.21),
+			},
+			face
+		)
+		textLabel(
+			{
+				Text = name,
+				TextColor3 = ink,
+				FontFace = RANK_FONT,
+				Size = UDim2.fromScale(0.8, 0.4),
+				Position = UDim2.fromScale(0.1, 0.27),
+			},
+			face
+		)
 		if special then
-			textLabel({ Text = SUIT_SYMBOL[card.suit], TextColor3 = ink, Size = UDim2.fromScale(0.36, 0.15), Position = UDim2.fromScale(0.32, 0.655) }, face)
+			textLabel(
+				{
+					Text = SUIT_SYMBOL[card.suit],
+					TextColor3 = ink,
+					Size = UDim2.fromScale(0.36, 0.15),
+					Position = UDim2.fromScale(0.32, 0.655),
+				},
+				face
+			)
 			local tag = textLabel({
 				Text = special.tag,
 				TextColor3 = BLACK,
@@ -159,8 +193,26 @@ local function newCard(card)
 			tagCorner.CornerRadius = UDim.new(0, 6)
 			tagCorner.Parent = tag
 		else
-			textLabel({ Text = SUIT_SYMBOL[card.suit], TextColor3 = ink, Size = UDim2.fromScale(0.4, 0.19), Position = UDim2.fromScale(0.3, 0.66) }, face)
-			textLabel({ Text = name, TextColor3 = ink, FontFace = RANK_FONT, Rotation = 180, Size = UDim2.fromScale(0.3, 0.16), Position = UDim2.fromScale(0.62, 0.785) }, face)
+			textLabel(
+				{
+					Text = SUIT_SYMBOL[card.suit],
+					TextColor3 = ink,
+					Size = UDim2.fromScale(0.4, 0.19),
+					Position = UDim2.fromScale(0.3, 0.66),
+				},
+				face
+			)
+			textLabel(
+				{
+					Text = name,
+					TextColor3 = ink,
+					FontFace = RANK_FONT,
+					Rotation = 180,
+					Size = UDim2.fromScale(0.3, 0.16),
+					Position = UDim2.fromScale(0.62, 0.785),
+				},
+				face
+			)
 		end
 	else
 		roundedFace(part, Enum.NormalId.Top, FACE, 40)
@@ -268,7 +320,10 @@ local function handCenter(p)
 	if p == you then
 		return flat(seatFrame(you), 0, 0.3, 5.6, true, 0)
 	end
-	return seatFrame(p) * CFrame.new(OPPONENT_HAND) * CFrame.Angles(math.rad(74), 0, 0) * CFrame.Angles(0, math.pi / 2, 0)
+	return seatFrame(p)
+		* CFrame.new(OPPONENT_HAND)
+		* CFrame.Angles(math.rad(74), 0, 0)
+		* CFrame.Angles(0, math.pi / 2, 0)
 end
 
 ----------------------------------------------------------------------
@@ -321,53 +376,63 @@ end
 -- Your hand lies face-up on the table in front of you, in a shallow arc along
 -- the table's edge. A selected card lifts and tips up toward you.
 local SPRING_STEP = 1 / 240 -- longest slice the hand springs are integrated over
-local HAND_ARC_SMALL = 1.3 -- radians the fan may span with a few cards
-local HAND_ARC_LARGE = 1.7 -- and with a big hand, so each card keeps a strip you can hit
-local HAND_STEP_MAX = 0.35
-local HOVER_GAP = 0.16 -- radians of its own a pointed-at card gets in a crowded fan
+local HAND_ARC_SMALL = 1.3 -- radians the row of stacks may span with a few numbers in hand
+local HAND_ARC_LARGE = 1.75 -- and with many
+local HAND_STEP_MAX = 0.37
+local STACK_SIDE = 0.26 -- each further card of a number sits this far right of the one below
+local STACK_BACK = 0.1 -- and this far up the table, so every corner number shows
+local STAGE_SPACING = 1.95 -- pulled-out cards stand side by side, never overlapping
+local STAGE_HEIGHT = 1.15
+local STAGE_ROW = HAND_ROW - 1.55
+local STAGE_TILT = math.rad(38)
+local TOUCH_MARGIN = 0.18 -- studs of forgiveness around every tap target
 
-local function handStep(count)
-	local arc = count > 8 and HAND_ARC_LARGE or HAND_ARC_SMALL
-	return math.min(HAND_STEP_MAX, arc / math.max(count - 1, 1))
-end
-
-local function handAngle(index, count)
-	return (index - (count + 1) / 2) * handStep(count)
-end
-
--- Where a card lies when nothing is pointing at it or holding it. Taps and hover are
--- judged against this, never against where the card is mid-animation, so the card
--- you aimed at stays the card you get.
-local function handRest(index, count, entry)
-	if entry.mode == "setup" and entry.style == "selected" and entry.slotIndex then
-		return slotPose(you, entry.slotIndex, true) + Vector3.new(0, 0.12, 0)
-	end
-	local crooked = math.rad(((entry.card.id * 37) % 11) - 5)
+-- Your hand is laid out as one small stack per card number, lowest to highest, in an
+-- arc along your edge of the table. Each entry is told its stack (`group` of
+-- `groupCount`) and its place in that stack (`depth`, 1 at the bottom).
+local function stackPose(entry)
+	local groups = entry.groupCount
+	local arc = groups > 6 and HAND_ARC_LARGE or HAND_ARC_SMALL
+	local step = math.min(HAND_STEP_MAX, arc / math.max(groups - 1, 1))
+	local angle = (entry.group - (groups + 1) / 2) * step
+	local crooked = math.rad(((entry.card.id * 37) % 7) - 3)
 	return seatFrame(you)
-		* CFrame.Angles(0, handAngle(index, count), 0)
-		* CFrame.new(0, 0.05 + index * 0.035, HAND_ROW)
+		* CFrame.Angles(0, angle, 0)
+		* CFrame.new(
+			(entry.depth - 1) * STACK_SIDE,
+			0.05 + entry.index * 0.035,
+			HAND_ROW - (entry.depth - 1) * STACK_BACK
+		)
 		* CFrame.Angles(0, FACE_YAW + crooked, 0)
 end
 
-local function handTarget(index, count, entry)
-	if entry.mode == "setup" and entry.style == "selected" and entry.slotIndex then
-		return handRest(index, count, entry)
+-- A pulled-out card stands in a clear row in front of the hand, tipped up to face you.
+local function stagePose(entry)
+	local x = (entry.stageIndex - (entry.stageCount + 1) / 2) * STAGE_SPACING
+	return seatFrame(you)
+		* CFrame.new(x, STAGE_HEIGHT, STAGE_ROW)
+		* CFrame.Angles(STAGE_TILT, 0, 0)
+		* CFrame.Angles(0, FACE_YAW, 0)
+end
+
+-- Where a card belongs right now, before any hover or motion. Taps are judged against
+-- these places, never against a card in mid-flight, so what you aim at is what you get.
+local function handRest(entry)
+	if entry.slotIndex then
+		return slotPose(you, entry.slotIndex, true) + Vector3.new(0, 0.12, 0)
+	elseif entry.stageIndex then
+		return stagePose(entry)
 	end
-	local step = handStep(count)
-	local angle = handAngle(index, count)
-	local selected = entry.style == "selected"
-	local hovered = hoveredId == entry.card.id and not selected
-	-- in a crowded fan the cards lying on top of the pointed-at one slide aside to show it
-	local over = hoveredId and handCards[hoveredId]
-	if over and over ~= entry and over.index and step < HOVER_GAP then
-		local room = HOVER_GAP - step
-		angle += index > over.index and room or -room * 0.35
+	return stackPose(entry)
+end
+
+local function handTarget(entry)
+	local rest = handRest(entry)
+	if hoveredId == entry.card.id and not entry.slotIndex then
+		-- the card under the pointer rises a little to say "this one"
+		return rest * CFrame.new(0, 0.22, 0)
 	end
-	local lift = (selected and 0.6 or 0) + (hovered and 0.3 or 0)
-	local pull = (selected and 0.3 or 0) + (hovered and 0.12 or 0)
-	local frame = seatFrame(you) * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0.05 + index * 0.035 + lift, HAND_ROW - pull)
-	local crooked = selected and 0 or math.rad(((entry.card.id * 37) % 11) - 5)
-	return frame * CFrame.Angles(math.rad(selected and 30 or (hovered and 14 or 0)), 0, 0) * CFrame.Angles(0, FACE_YAW + crooked, 0)
+	return rest
 end
 
 local function applyHandStyle(entry)
@@ -431,22 +496,55 @@ function TableView.setHand(cards, styles, mode)
 			end
 			part.Parent = handFolder
 			dealt += 1
-			entry = { part = part, card = card, face = face, stroke = stroke, shakeUntil = 0, holdUntil = os.clock() + (dealt - 1) * math.min(0.13, 0.8 / #cards) }
+			entry = {
+				part = part,
+				card = card,
+				face = face,
+				stroke = stroke,
+				shakeUntil = 0,
+				holdUntil = os.clock() + (dealt - 1) * math.min(0.13, 0.8 / #cards),
+			}
 			handCards[card.id] = entry
 		end
 		entry.style = styles[card.id] or "normal"
 		entry.mode = mode
 		entry.slotIndex = nil
-		if mode == "setup" and entry.style == "selected" then
+		entry.stageIndex = nil
+		if entry.style == "selected" then
 			chosen += 1
-			entry.slotIndex = chosen
+			if mode == "setup" then
+				entry.slotIndex = chosen
+			else
+				entry.stageIndex = chosen
+			end
 		end
 		entry.index = index
 		entry.count = #cards
-		entry.rest = handRest(index, #cards, entry)
-		entry.target = handTarget(index, #cards, entry)
-		entry.thrownUntil = nil
 		applyHandStyle(entry)
+	end
+	-- stacks: cards arrive sorted, so equal numbers are neighbours
+	local group, depth, lastRank = 0, 0, nil
+	for _, card in ipairs(cards) do
+		local entry = handCards[card.id]
+		if not entry.slotIndex then
+			if card.rank ~= lastRank then
+				group += 1
+				depth = 0
+				lastRank = card.rank
+			end
+			depth += 1
+			entry.group, entry.depth = group, depth
+		end
+	end
+	for _, card in ipairs(cards) do
+		local entry = handCards[card.id]
+		entry.groupCount = math.max(group, 1)
+		entry.stageCount = mode == "setup" and 0 or chosen
+		entry.group, entry.depth = entry.group or 1, entry.depth or 1
+		entry.rest = handRest(entry)
+		entry.stackRest = stackPose(entry)
+		entry.target = handTarget(entry)
+		entry.thrownUntil = nil
 	end
 	for id, entry in pairs(handCards) do
 		if not keep[id] then
@@ -509,7 +607,7 @@ local function stepHand(dt)
 		local rotation = entry.rotation or current.Rotation
 		if entry.thrownUntil and now > entry.thrownUntil then
 			entry.thrownUntil = nil
-			entry.target = handTarget(entry.index, entry.count, entry)
+			entry.target = handTarget(entry)
 		end
 		local goal = entry.target
 		local goalPosition = goal.Position
@@ -552,7 +650,8 @@ local function stepHand(dt)
 		local offset = away.Magnitude > 0.01 and away.Unit * height * 0.55 or Vector3.zero
 		local right = rotation.RightVector * Vector3.new(1, 0, 1)
 		if right.Magnitude > 0.01 then
-			entry.shadow.CFrame = CFrame.fromMatrix(Vector3.new(position.X, tableY, position.Z) + offset, right.Unit, Vector3.yAxis)
+			entry.shadow.CFrame =
+				CFrame.fromMatrix(Vector3.new(position.X, tableY, position.Z) + offset, right.Unit, Vector3.yAxis)
 		end
 		local grow = 1 + height * 0.28
 		entry.shadow.Size = Vector3.new(Layout.CARD_SIZE.X * grow, 0.02, Layout.CARD_SIZE.Z * grow)
@@ -560,34 +659,76 @@ local function stepHand(dt)
 	end
 end
 
-local DOUBLE_TAP_SECONDS = 0.4
-local TAP_SLOP_MOUSE = 22 -- pixels the second tap may land from the first
-local TAP_SLOP_TOUCH = 46
-local lastTap = { time = -10, position = Vector2.zero, cardId = nil }
+-- Where a ray meets a card lying at `pose`, in the card's own space, or nil if it misses.
+local function hitOn(pose, ray, margin)
+	local normal = pose.UpVector
+	local facing = ray.Direction:Dot(normal)
+	if math.abs(facing) < 1e-4 then
+		return nil
+	end
+	local distance = (pose.Position - ray.Origin):Dot(normal) / facing
+	if distance <= 0 then
+		return nil
+	end
+	local point = pose:PointToObjectSpace(ray.Origin + ray.Direction * distance)
+	if
+		math.abs(point.X) <= Layout.CARD_SIZE.X / 2 + margin
+		and math.abs(point.Z) <= Layout.CARD_SIZE.Z / 2 + margin
+	then
+		return distance
+	end
+	return nil
+end
 
--- The hand card whose resting place is under a screen point. Where cards overlap,
--- the one lying on top wins, exactly as it looks.
+-- What in your hand is under a screen point. Returns a card id and where it was hit:
+--   "staged"  a pulled-out card
+--   "hand"    a stack that still has a card to pull; the id is that card
+--   "spent"   a stack whose cards are all pulled out already
+--   "slot"    a card you moved to your saved row during setup
 local function handCardAt(screenPosition)
 	local ray = camera:ScreenPointToRay(screenPosition.X, screenPosition.Y)
-	local halfX, halfZ = Layout.CARD_SIZE.X / 2, Layout.CARD_SIZE.Z / 2
-	local bestId, bestIndex = nil, -1
+	-- pulled-out cards stand in front of everything else
+	local stagedId, stagedDistance = nil, math.huge
 	for id, entry in pairs(handCards) do
-		local rest = entry.rest
-		if rest and entry.index > bestIndex then
-			local normal = rest.UpVector
-			local facing = ray.Direction:Dot(normal)
-			if math.abs(facing) > 1e-4 then
-				local distance = (rest.Position - ray.Origin):Dot(normal) / facing
-				if distance > 0 then
-					local point = rest:PointToObjectSpace(ray.Origin + ray.Direction * distance)
-					if math.abs(point.X) <= halfX and math.abs(point.Z) <= halfZ then
-						bestId, bestIndex = id, entry.index
-					end
-				end
+		if entry.stageIndex or entry.slotIndex then
+			local distance = hitOn(entry.rest, ray, TOUCH_MARGIN)
+			if distance and distance < stagedDistance then
+				stagedId, stagedDistance = id, distance
 			end
 		end
 	end
-	return bestId
+	if stagedId then
+		return stagedId, handCards[stagedId].slotIndex and "slot" or "staged"
+	end
+	-- then the stacks: where they overlap, the one lying on top wins, as it looks
+	local hit = nil
+	for _, entry in pairs(handCards) do
+		if
+			not entry.slotIndex
+			and (not hit or entry.index > hit.index)
+			and hitOn(entry.stackRest, ray, TOUCH_MARGIN)
+		then
+			hit = entry
+		end
+	end
+	if not hit then
+		return nil, nil
+	end
+	local top = nil
+	for _, entry in pairs(handCards) do
+		if
+			entry.group == hit.group
+			and not entry.slotIndex
+			and not entry.stageIndex
+			and (not top or entry.depth > top.depth)
+		then
+			top = entry
+		end
+	end
+	if top then
+		return top.card.id, "hand"
+	end
+	return hit.card.id, "spent"
 end
 
 -- The deck, the pile or one of your face-down cards under a screen point.
@@ -606,14 +747,14 @@ end
 local function retargetHand()
 	for _, entry in pairs(handCards) do
 		if not entry.thrownUntil then
-			entry.target = handTarget(entry.index, entry.count, entry)
+			entry.target = handTarget(entry)
 		end
 	end
 end
 
--- Starts a card toward the pile the instant you commit, before the server answers.
--- The server's reply takes over from wherever the card has got to; if the play is
--- refused, the card returns by itself.
+-- Starts cards toward the pile the instant you commit, before the server answers.
+-- The server's reply takes over from wherever they have got to; if the play is
+-- refused, they return by themselves.
 function TableView.anticipate(cardIds)
 	local target = pilePose(#parts.pile + 1, #parts.pile + 1) + Vector3.new(0, 0.9, 0)
 	for _, cardId in ipairs(cardIds) do
@@ -630,51 +771,26 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed or not entered then
 		return
 	end
-	local touch = input.UserInputType == Enum.UserInputType.Touch
-	if input.UserInputType ~= Enum.UserInputType.MouseButton1 and not touch then
+	if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
 		return
 	end
-	local position = Vector2.new(input.Position.X, input.Position.Y)
-	local now = os.clock()
-
-	-- A second tap close to the first, soon after it, is a double tap on the SAME card,
-	-- whatever has slid under the pointer since.
-	local slop = touch and TAP_SLOP_TOUCH or TAP_SLOP_MOUSE
-	if
-		lastTap.cardId
-		and handCards[lastTap.cardId]
-		and now - lastTap.time <= DOUBLE_TAP_SECONDS
-		and (position - lastTap.position).Magnitude <= slop
-	then
-		local cardId = lastTap.cardId
-		lastTap.cardId = nil
-		if TableView.onCardDoubleTapped then
-			TableView.onCardDoubleTapped(cardId)
-		end
-		return
-	end
-
-	local cardId = handCardAt(position)
+	local cardId, where = handCardAt(input.Position)
 	if cardId then
-		lastTap.time, lastTap.position, lastTap.cardId = now, position, cardId
 		if TableView.onCardTapped then
-			TableView.onCardTapped(cardId)
+			TableView.onCardTapped(cardId, where)
 		end
 		return
 	end
-	lastTap.cardId = nil
-
-	local part = tablePartAt(position)
-	if not part then
-		return
-	end
-	local slot = part:GetAttribute("DownSlot")
+	local part = tablePartAt(input.Position)
+	local slot = part and part:GetAttribute("DownSlot")
 	if slot and TableView.onDownTapped then
 		TableView.onDownTapped(slot)
-	elseif part:GetAttribute("Deck") and TableView.onDeckTapped then
+	elseif part and part:GetAttribute("Deck") and TableView.onDeckTapped then
 		TableView.onDeckTapped()
-	elseif part:GetAttribute("Pile") and TableView.onPileTapped then
+	elseif part and part:GetAttribute("Pile") and TableView.onPileTapped then
 		TableView.onPileTapped()
+	elseif TableView.onMissTapped then
+		TableView.onMissTapped()
 	end
 end)
 UserInputService.InputChanged:Connect(function(input)
@@ -788,7 +904,8 @@ local function lightning(target)
 		local segments = 9
 		for i = 1, segments - 1 do
 			local a = i / segments
-			local point = top:Lerp(target, a) + Vector3.new(math.random(-20, 20) / 10, 0, math.random(-20, 20) / 10) * math.sin(a * math.pi) * 0.9
+			local point = top:Lerp(target, a)
+				+ Vector3.new(math.random(-20, 20) / 10, 0, math.random(-20, 20) / 10) * math.sin(a * math.pi) * 0.9
 			table.insert(points, point)
 		end
 		table.insert(points, target)
@@ -914,7 +1031,12 @@ local function getBot(p)
 	}
 	for _, part in ipairs(model:GetChildren()) do
 		if part:IsA("BasePart") then
-			local entry = { part = part, group = part:GetAttribute("Group") or "body", rel = rest:ToObjectSpace(part.CFrame), size = part.Size }
+			local entry = {
+				part = part,
+				group = part:GetAttribute("Group") or "body",
+				rel = rest:ToObjectSpace(part.CFrame),
+				size = part.Size,
+			}
 			table.insert(bot.parts, entry)
 			if part.Name == "Eyes" then
 				bot.eyes = entry
@@ -955,9 +1077,15 @@ local function stepBots(dt)
 			local base = bot.rest * CFrame.new(0, hop, 0) * CFrame.Angles(math.rad(-9) * slump, 0, math.rad(1.2) * sway)
 			local head = CFrame.new(NECK + Vector3.new(0, breathe * 0.025, 0))
 				* CFrame.Angles(0, bot.yaw, 0)
-				* CFrame.Angles(bot.pitch - slump * 0.4, 0, math.rad(2.5) * sway + (bot.hop > 0 and math.sin(bot.hop * math.pi * 4) * 0.12 or 0))
+				* CFrame.Angles(
+					bot.pitch - slump * 0.4,
+					0,
+					math.rad(2.5) * sway + (bot.hop > 0 and math.sin(bot.hop * math.pi * 4) * 0.12 or 0)
+				)
 				* CFrame.new(-NECK)
-			local arm = CFrame.new(SHOULDER) * CFrame.Angles(math.sin(bot.arm * math.pi) * math.rad(58), 0, 0) * CFrame.new(-SHOULDER)
+			local arm = CFrame.new(SHOULDER)
+				* CFrame.Angles(math.sin(bot.arm * math.pi) * math.rad(58), 0, 0)
+				* CFrame.new(-SHOULDER)
 			if now > bot.nextBlink then
 				bot.blinkUntil = now + 0.12
 				bot.nextBlink = now + 2.2 + math.random() * 4.5
@@ -1163,9 +1291,27 @@ function TableView.enter(model, yourSeat)
 			corner.Parent = back
 			plates[p] = {
 				back = back,
-				name = textLabel({ TextColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(0.9, 0.76), Position = UDim2.fromScale(0.05, 0.12) }, back),
-				info = textLabel({ TextColor3 = Color3.fromRGB(220, 225, 235), Font = Enum.Font.GothamBold, Size = UDim2.fromScale(0.94, 0.26), Position = UDim2.fromScale(0.03, 0.4) }, back),
-				last = textLabel({ TextColor3 = GOLD, Size = UDim2.fromScale(0.94, 0.3), Position = UDim2.fromScale(0.03, 0.67) }, back),
+				name = textLabel(
+					{
+						TextColor3 = Color3.new(1, 1, 1),
+						Size = UDim2.fromScale(0.9, 0.76),
+						Position = UDim2.fromScale(0.05, 0.12),
+					},
+					back
+				),
+				info = textLabel(
+					{
+						TextColor3 = Color3.fromRGB(220, 225, 235),
+						Font = Enum.Font.GothamBold,
+						Size = UDim2.fromScale(0.94, 0.26),
+						Position = UDim2.fromScale(0.03, 0.4),
+					},
+					back
+				),
+				last = textLabel(
+					{ TextColor3 = GOLD, Size = UDim2.fromScale(0.94, 0.3), Position = UDim2.fromScale(0.03, 0.67) },
+					back
+				),
 			}
 		end
 	end
@@ -1330,7 +1476,14 @@ function TableView.sync(view, names, lastMove)
 	end
 
 	-- nothing you can play: the pile itself asks to be taken
-	if view.phase == "play" and view.turn == you and view.canPickUp and view.legalRanks and #view.legalRanks == 0 and #parts.pile > 0 then
+	if
+		view.phase == "play"
+		and view.turn == you
+		and view.canPickUp
+		and view.legalRanks
+		and #view.legalRanks == 0
+		and #parts.pile > 0
+	then
 		pulse(parts.pile[#parts.pile], ORANGE)
 	end
 	-- game over: the deck glows; tap it to deal again
@@ -1538,7 +1691,9 @@ function TableView.play(event)
 		part.Parent = cardsFolder
 		gesture(p)
 		-- hold it up for everyone to see, then drop it on the pile
-		local show = CFrame.lookAt(TableView.pileTopPosition() + Vector3.new(0, 3.2, 0), baseCamera.Position) * CFrame.Angles(math.rad(-90), 0, 0) * CFrame.Angles(0, math.pi / 2, 0)
+		local show = CFrame.lookAt(TableView.pileTopPosition() + Vector3.new(0, 3.2, 0), baseCamera.Position)
+			* CFrame.Angles(math.rad(-90), 0, 0)
+			* CFrame.Angles(0, math.pi / 2, 0)
 		fly(part, show, 0.45, 1)
 		task.wait(1.1)
 		table.insert(parts.pile, part)
@@ -1569,7 +1724,8 @@ function TableView.play(event)
 		end
 		for _ = 1, count do
 			local part = newCard(nil)
-			part.CFrame = parts.draw and parts.draw.CFrame + Vector3.new(0, parts.draw.Size.Y / 2 + 0.1, 0) or drawPose(1)
+			part.CFrame = parts.draw and parts.draw.CFrame + Vector3.new(0, parts.draw.Size.Y / 2 + 0.1, 0)
+				or drawPose(1)
 			part.Parent = cardsFolder
 			fly(part, handCenter(p), 0.35, 1.4, destroyer(part))
 			task.wait(0.1)
