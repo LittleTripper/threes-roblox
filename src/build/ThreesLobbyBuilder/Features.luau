@@ -133,6 +133,8 @@ function Features.fireplace(parent: Instance, frame: CFrame, reach: number)
 end
 
 -- Every character the shop sells, on plinths in front of a curtain.
+local SHOW_SPACING = 4.8 -- studs between neighbours on show: room for a wave
+
 function Features.animalsOnShow(parent: Instance, frame: CFrame)
 	local velvet = Enum.Material.Fabric
 	for i = 1, 24 do
@@ -154,9 +156,10 @@ function Features.animalsOnShow(parent: Instance, frame: CFrame)
 		local column = if back then index - perRow else index
 		local inRow = if back then #characters - perRow else perRow
 		-- the rows are staggered, so everyone in the back row looks out between two in the front
-		local x = (column - (inRow + 1) / 2) * 4.5 + (if back then 1.125 else -1.125)
-		local height = if back then 4.3 else 1.1
-		local stand = Kit.place(frame, x, 0, if back then 3 else 7.4)
+		local x = (column - (inRow + 1) / 2) * SHOW_SPACING + (if back then SHOW_SPACING / 4 else -SHOW_SPACING / 4)
+		-- no two neighbours stand at the same height, so the rows do not read as a shelf
+		local height = (if back then 5 else 0.6) + (index * 2 % 3) * 0.4
+		local stand = Kit.place(frame, x, 0, if back then 2.8 else 8)
 		Kit.post(parent, "Plinth", 3.6, height, stand * CFrame.new(0, height / 2, 0), Kit.WOOD_DARK, WOOD, true)
 		Kit.post(parent, "PlinthTop", 3.9, 0.18, stand * CFrame.new(0, height + 0.09, 0), Kit.BRASS, METAL)
 		local animal = template and item.bot and template:FindFirstChild("Bot" .. item.bot)
@@ -177,7 +180,7 @@ function Features.animalsOnShow(parent: Instance, frame: CFrame)
 	end
 	-- a row of spotlights over them
 	for i = 1, perRow do
-		local x = (i - (perRow + 1) / 2) * 4.5
+		local x = (i - (perRow + 1) / 2) * SHOW_SPACING
 		local lamp = Kit.block(
 			parent,
 			"Spotlight",

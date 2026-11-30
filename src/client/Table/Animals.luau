@@ -2,19 +2,16 @@
 --[[
 	Animals — the house players, brought to life.
 
-	Each animal is a handful of anchored meshes tagged with a Group attribute
-	("head", "armR", "armL" or "body"). There is no rig: every frame each part is
-	placed from its resting spot, so a head can turn, an arm can swing and the whole
-	animal can hop. They blink, breathe and sway, and they watch whoever is playing.
+	They blink, breathe and sway, they watch whoever is playing, swing an arm to
+	throw a card, hop when pleased and slump when not. AnimalRig does the moving.
 
 	An animal only exists at a seat while it is playing there.
 ]]
 
+local AnimalRig = require(script.Parent.Parent.AnimalRig)
 local Scene = require(script.Parent.Scene)
 
-local NECK = Vector3.new(0, 2.75, 0) -- the point a head turns about, in the animal's frame
-local SHOULDER = Vector3.new(-0.95, 2.3, -0.15) -- and the point the playing arm swings about
-local EYE_HEIGHT = 4
+local EYE_HEIGHT = AnimalRig.EYE_HEIGHT
 
 local LOOK_RATE = 5 -- how quickly a head follows what it is watching
 local LOOK_YAW_MAX = 0.85
@@ -28,14 +25,9 @@ local BLINK_SECONDS = 0.12
 
 export type Mood = "happy" | "sad"
 
-type Piece = { part: BasePart, group: string, rel: CFrame, size: Vector3 }
-
 type Animal = {
 	model: Model,
-	rest: CFrame,
-	pieces: { Piece },
-	eyes: Piece?,
-	glints: BasePart?,
+	rig: AnimalRig.Rig,
 	yaw: number,
 	pitch: number,
 	arm: number, -- each of these runs from 1 down to 0 while its gesture plays
@@ -62,13 +54,14 @@ local function find(p: number): Animal?
 	if known and known.model == model then
 		return known
 	end
-	local rest = model:GetPivot()
+	local rig = AnimalRig.read(model)
+	if not rig then
+		animals[p] = nil
+		return nil
+	end
 	local animal: Animal = {
 		model = model,
-		rest = rest,
-		pieces = {},
-		eyes = nil,
-		glints = nil,
+		rig = rig,
 		yaw = 0,
 		pitch = 0,
 		arm = 0,
@@ -78,22 +71,6 @@ local function find(p: number): Animal?
 		nextBlink = os.clock() + 1 + math.random() * 4,
 		seed = math.random() * 10,
 	}
-	for _, child in ipairs(model:GetChildren()) do
-		if child:IsA("BasePart") then
-			local piece: Piece = {
-				part = child,
-				group = (child:GetAttribute("Group") :: string?) or "body",
-				rel = rest:ToObjectSpace(child.CFrame),
-				size = child.Size,
-			}
-			table.insert(animal.pieces, piece)
-			if child.Name == "Eyes" then
-				animal.eyes = piece
-			elseif child.Name == "Glints" then
-				animal.glints = child
-			end
-		end
-	end
 	animals[p] = animal
 	return animal
 end
@@ -157,8 +134,8 @@ function Animals.step(dt: number, yourEye: Vector3)
 			local goalYaw, goalPitch = 0, 0
 			local target = lookTargets[p]
 			if target then
-				local at = animal.rest:PointToObjectSpace(target) - Vector3.new(0, EYE_HEIGHT, 0)
-				local you = animal.rest:PointToObjectSpace(yourEye)
+				local at = animal.rig.rest:PointToObjectSpace(target) - Vector3.new(0, EYE_HEIGHT, 0)
+				local you = animal.rig.rest:PointToObjectSpace(yourEye)
 				local toTarget, toYou = math.atan2(-at.X, -at.Z), math.atan2(-you.X, -you.Z)
 				goalYaw = math.clamp(toTarget * (1 - TOWARD_YOU) + toYou * TOWARD_YOU, -LOOK_YAW_MAX, LOOK_YAW_MAX)
 				local level = math.sqrt(at.X * at.X + at.Z * at.Z)
@@ -177,36 +154,22 @@ function Animals.step(dt: number, yourEye: Vector3)
 			local wobble = if hopping then math.sin(animal.hop * math.pi * 4) * 0.12 else 0
 			local slump = math.sin(animal.slump * math.pi)
 
-			local body = animal.rest
-				* CFrame.new(0, hop, 0)
-				* CFrame.Angles(-SLUMP_LEAN * slump, 0, math.rad(1.2) * sway)
-			local head = body
-				* CFrame.new(NECK + Vector3.new(0, breathe * 0.025, 0))
-				* CFrame.Angles(0, animal.yaw, 0)
-				* CFrame.Angles(animal.pitch - slump * 0.4, 0, math.rad(2.5) * sway + wobble)
-				* CFrame.new(-NECK)
-			local arm = body
-				* CFrame.new(SHOULDER)
-				* CFrame.Angles(math.sin(animal.arm * math.pi) * ARM_SWING, 0, 0)
-				* CFrame.new(-SHOULDER)
-			for _, piece in ipairs(animal.pieces) do
-				local frame = if piece.group == "head" then head elseif piece.group == "armR" then arm else body
-				piece.part.CFrame = frame * piece.rel
-			end
+			AnimalRig.apply(animal.rig, {
+				lift = hop,
+				lean = SLUMP_LEAN * slump,
+				sway = math.rad(1.2) * sway,
+				nod = breathe * 0.025,
+				yaw = animal.yaw,
+				pitch = animal.pitch - slump * 0.4,
+				tilt = math.rad(2.5) * sway + wobble,
+				armR = math.sin(animal.arm * math.pi) * ARM_SWING,
+			})
 
 			if now > animal.nextBlink then
 				animal.blinkUntil = now + BLINK_SECONDS
 				animal.nextBlink = now + 2.2 + math.random() * 4.5
 			end
-			local blinking = now < animal.blinkUntil
-			local eyes = animal.eyes
-			if eyes then
-				eyes.part.Size = if blinking then eyes.size * Vector3.new(1, 0.1, 1) else eyes.size
-			end
-			local glints = animal.glints
-			if glints then
-				glints.Transparency = if blinking then 1 else 0
-			end
+			AnimalRig.blink(animal.rig, now < animal.blinkUntil)
 		end
 	end
 end
