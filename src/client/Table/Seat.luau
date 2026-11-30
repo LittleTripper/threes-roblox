@@ -8,6 +8,7 @@
 	of the window, it tips down far enough to keep your hand on screen.
 ]]
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -85,6 +86,7 @@ local function setSeatedControls(seated: boolean)
 			end
 		end
 	end
+	GuiService.TouchControlsEnabled = not seated -- no thumbstick over the cards on a phone
 	if controls then
 		if seated then
 			controls:Disable()

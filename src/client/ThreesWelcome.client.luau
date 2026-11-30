@@ -1,0 +1,40 @@
+--!strict
+--[[
+	ThreesWelcome — one line of help when you arrive in the square, then it
+	gets out of the way. The square's own signs do the rest.
+]]
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
+local TEXT = "play cards at THREES  ·  dress up at WARDROBE"
+local SHOW_SECONDS = 9
+local FADE = TweenInfo.new(1.2)
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "ThreesWelcome"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 2
+
+local line = Instance.new("TextLabel")
+line.AnchorPoint = Vector2.new(0.5, 1)
+line.Position = UDim2.new(0.5, 0, 1, -28)
+line.Size = UDim2.new(0.8, 0, 0, 22)
+line.BackgroundTransparency = 1
+line.Text = TEXT
+line.TextColor3 = Color3.fromRGB(244, 232, 208)
+line.TextStrokeTransparency = 0.4
+line.TextScaled = true
+line.Font = Enum.Font.GothamMedium
+line.TextTransparency = 1
+line.Parent = gui
+gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+TweenService:Create(line, FADE, { TextTransparency = 0 }):Play()
+task.wait(SHOW_SECONDS)
+local out = TweenService:Create(line, FADE, { TextTransparency = 1, TextStrokeTransparency = 1 })
+out.Completed:Connect(function()
+	gui:Destroy()
+end)
+out:Play()

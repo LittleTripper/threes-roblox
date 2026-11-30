@@ -77,35 +77,32 @@ lesson.TextColor3 = GOLD
 lesson.TextTransparency = 1
 lesson.TextStrokeTransparency = 1
 
-local caption = textLabel(gui, UDim2.fromScale(0.25, 0.865), UDim2.fromScale(0.5, 0.06), 30, Enum.Font.GothamBold)
+local caption = textLabel(gui, UDim2.fromScale(0.2, 0.855), UDim2.fromScale(0.6, 0.07), 30, Enum.Font.GothamBold)
 caption.TextStrokeTransparency = 0.2
 
-local tip = textLabel(gui, UDim2.fromScale(0.25, 0.925), UDim2.fromScale(0.5, 0.034), 16, Enum.Font.Gotham)
+local tip = textLabel(gui, UDim2.fromScale(0.15, 0.925), UDim2.fromScale(0.7, 0.045), 16, Enum.Font.Gotham)
 tip.TextTransparency = 0.2
 tip.TextStrokeTransparency = 0.5
 
 local leaveButton = Instance.new("TextButton")
 leaveButton.Name = "Leave"
 leaveButton.Text = "X"
-leaveButton.Position = UDim2.fromScale(0.012, 0.925)
-leaveButton.Size = UDim2.fromScale(0.035, 0.06)
+-- a fixed size, so it is a full thumb's width on a phone too
+leaveButton.AnchorPoint = Vector2.new(0, 1)
+leaveButton.Position = UDim2.new(0, 16, 1, -14)
+leaveButton.Size = UDim2.fromOffset(44, 44)
+leaveButton.BackgroundTransparency = 0.25
 leaveButton.BackgroundColor3 = PANEL
 leaveButton.TextColor3 = WHITE
 leaveButton.Font = Enum.Font.GothamBold
 leaveButton.TextScaled = true
 local leaveCorner = Instance.new("UICorner")
-leaveCorner.CornerRadius = UDim.new(0.4, 0)
+leaveCorner.CornerRadius = UDim.new(0.5, 0)
 leaveCorner.Parent = leaveButton
 local leaveLimit = Instance.new("UITextSizeConstraint")
-leaveLimit.MaxTextSize = 16
+leaveLimit.MaxTextSize = 18
 leaveLimit.MinTextSize = 8
 leaveLimit.Parent = leaveButton
-local leavePadding = Instance.new("UIPadding")
-leavePadding.PaddingTop = UDim.new(0.2, 0)
-leavePadding.PaddingBottom = UDim.new(0.2, 0)
-leavePadding.PaddingLeft = UDim.new(0.06, 0)
-leavePadding.PaddingRight = UDim.new(0.06, 0)
-leavePadding.Parent = leaveButton
 leaveButton.Parent = gui
 leaveButton.Activated:Connect(function()
 	if Hud.onLeave then

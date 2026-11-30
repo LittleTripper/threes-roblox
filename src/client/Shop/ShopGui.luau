@@ -30,7 +30,8 @@ local SERIF = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontW
 local SANS = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
 local QUICK = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local SLIDE = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-local PANEL_HEIGHT = 196
+local PANEL_HEIGHT = 206
+local SHOW_EARNINGS_SECONDS = 6
 
 ShopGui.GOLD = GOLD
 ShopGui.CREAM = CREAM
@@ -105,7 +106,22 @@ gui.DisplayOrder = 5
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 -- chips, top left under Roblox's own buttons
-local purse = button(gui, UDim2.fromOffset(150, 42), UDim2.fromOffset(16, 62), PANEL)
+-- (each scaled piece sits in a holder, because a button's own UIScale is its press spring)
+local function holder(name: string, anchor: Vector2, position: UDim2): (Frame, UIScale)
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.BackgroundTransparency = 1
+	frame.AnchorPoint = anchor
+	frame.Position = position
+	frame.Size = UDim2.fromOffset(0, 0)
+	frame.Parent = gui
+	local scale = Instance.new("UIScale")
+	scale.Parent = frame
+	return frame, scale
+end
+
+local purseHolder, purseFit = holder("PurseHolder", Vector2.zero, UDim2.fromOffset(16, 62))
+local purse = button(purseHolder, UDim2.fromOffset(150, 42), UDim2.new(), PANEL)
 purse.Name = "Purse"
 purse.BackgroundTransparency = 0.2
 corner(purse, 21)
@@ -145,13 +161,17 @@ openLayer.Visible = false
 openLayer.Parent = gui
 
 -- what you are looking at: just above the panel, on the right, over the button it explains
-local title = label(openLayer, "", SERIF, CREAM, UDim2.fromOffset(300, 40), UDim2.new(1, -316, 1, -PANEL_HEIGHT - 74))
+local focusHolder, focusFit = holder("FocusHolder", Vector2.new(1, 1), UDim2.new(1, -16, 1, -PANEL_HEIGHT - 10))
+focusHolder.Parent = openLayer
+local title = label(focusHolder, "", SERIF, CREAM, UDim2.fromOffset(300, 40), UDim2.fromOffset(-300, -64))
 title.TextXAlignment = Enum.TextXAlignment.Right
 title.TextStrokeTransparency = 0.5
-local subtitle = label(openLayer, "", SANS, GOLD, UDim2.fromOffset(300, 16), UDim2.new(1, -316, 1, -PANEL_HEIGHT - 30))
+local subtitle = label(focusHolder, "", SANS, GOLD, UDim2.fromOffset(300, 16), UDim2.fromOffset(-300, -20))
 subtitle.TextXAlignment = Enum.TextXAlignment.Right
 
-local close = button(openLayer, UDim2.fromOffset(46, 46), UDim2.new(1, -62, 0, 60), PANEL)
+local closeHolder, closeFit = holder("CloseHolder", Vector2.new(1, 0), UDim2.new(1, -16, 0, 60))
+closeHolder.Parent = openLayer
+local close = button(closeHolder, UDim2.fromOffset(46, 46), UDim2.fromOffset(-46, 0), PANEL)
 close.Name = "Close"
 close.BackgroundTransparency = 0.2
 corner(close, 23)
@@ -164,8 +184,11 @@ springy(close, function()
 end)
 
 local panel = Instance.new("Frame")
+panel.AnchorPoint = Vector2.new(0, 1)
 panel.Size = UDim2.new(1, 0, 0, PANEL_HEIGHT)
-panel.Position = UDim2.new(0, 0, 1, 0)
+panel.Position = UDim2.new(0, 0, 1, PANEL_HEIGHT)
+local panelFit = Instance.new("UIScale")
+panelFit.Parent = panel
 panel.Name = "Panel"
 panel.BackgroundColor3 = PANEL
 panel.BackgroundTransparency = 0.12
@@ -179,7 +202,7 @@ panelEdge.BorderSizePixel = 0
 panelEdge.Parent = panel
 
 local tabRow = Instance.new("Frame")
-tabRow.Size = UDim2.new(1, -32, 0, 36)
+tabRow.Size = UDim2.new(1, -32, 0, 44)
 tabRow.Position = UDim2.fromOffset(16, 10)
 tabRow.Name = "Tabs"
 tabRow.BackgroundTransparency = 1
@@ -192,7 +215,7 @@ tabLayout.Parent = tabRow
 
 local cardRow = Instance.new("ScrollingFrame")
 cardRow.Size = UDim2.new(1, -230, 0, 128)
-cardRow.Position = UDim2.fromOffset(16, 56)
+cardRow.Position = UDim2.fromOffset(16, 66)
 cardRow.Name = "Cards"
 cardRow.BackgroundTransparency = 1
 cardRow.BorderSizePixel = 0
@@ -213,7 +236,7 @@ cardPadding.PaddingLeft = UDim.new(0, 3)
 cardPadding.PaddingRight = UDim.new(0, 3)
 cardPadding.Parent = cardRow
 
-local action = button(panel, UDim2.fromOffset(186, 64), UDim2.new(1, -202, 0, 88), GOLD)
+local action = button(panel, UDim2.fromOffset(186, 64), UDim2.new(1, -202, 0, 98), GOLD)
 action.Name = "Action"
 corner(action, 14)
 local actionText = label(action, "", SANS, WINE, UDim2.new(1, -24, 0, 26), UDim2.fromOffset(12, 19))
@@ -223,8 +246,33 @@ springy(action, function()
 	end
 end)
 
+local atTable = false
 local tabButtons: { [string]: TextButton } = {}
 local cardButtons: { [string]: TextButton } = {}
+
+-- Shrinks everything to fit small screens: the layout is drawn for a 620-point-tall window.
+local function fit()
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local view = camera.ViewportSize
+	local scale = math.clamp(math.min(view.X / 1000, view.Y / 620), 0.8, 1.15)
+	-- the two buttons you must be able to hit with a thumb never shrink far
+	purseFit.Scale = math.max(scale, 0.9)
+	closeFit.Scale = math.max(scale, 0.9)
+	focusFit.Scale = scale
+	panelFit.Scale = scale
+	-- a scaled frame's own width shrinks too, so ask for more to still span the screen
+	panel.Size = UDim2.new(1 / scale, 0, 0, PANEL_HEIGHT)
+	focusHolder.Position = UDim2.new(1, -16, 1, -(PANEL_HEIGHT + 10) * scale)
+end
+
+fit()
+local viewCamera = workspace.CurrentCamera
+if viewCamera then
+	viewCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+end
 
 function ShopGui.setChips(amount: number)
 	chipCount.Text = tostring(amount)
@@ -232,10 +280,16 @@ end
 
 -- A gold "+50" that rises from your chips and fades.
 function ShopGui.toast(text: string)
-	local note = label(gui, text, SANS, GOLD, UDim2.fromOffset(150, 30), UDim2.fromOffset(16, 108))
+	if atTable then
+		purseHolder.Visible = true
+		task.delay(SHOW_EARNINGS_SECONDS, function()
+			purseHolder.Visible = not atTable
+		end)
+	end
+	local note = label(purseHolder, text, SANS, GOLD, UDim2.fromOffset(150, 30), UDim2.fromOffset(0, 46))
 	note.TextStrokeTransparency = 0.4
 	local rise = TweenService:Create(note, TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Position = UDim2.fromOffset(16, 150),
+		Position = UDim2.fromOffset(0, 88),
 		TextTransparency = 1,
 		TextStrokeTransparency = 1,
 	})
@@ -243,15 +297,10 @@ function ShopGui.toast(text: string)
 		note:Destroy()
 	end)
 	rise:Play()
-	local bump = Instance.new("UIScale")
-	bump.Scale = 1.18
-	bump.Parent = purse
-	local settle =
-		TweenService:Create(bump, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
-	settle.Completed:Connect(function()
-		bump:Destroy()
-	end)
-	settle:Play()
+	-- the coin gives a little flip
+	coin.Rotation = -40
+	TweenService:Create(coin, TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Rotation = 0 })
+		:Play()
 end
 
 -- Fades to black, runs `during`, then fades back in. Yields.
@@ -268,8 +317,8 @@ function ShopGui.setOpen(isOpen: boolean)
 	plus.Visible = not isOpen
 	if isOpen then
 		openLayer.Visible = true
-		panel.Position = UDim2.new(0, 0, 1, 0)
-		TweenService:Create(panel, SLIDE, { Position = UDim2.new(0, 0, 1, -PANEL_HEIGHT) }):Play()
+		panel.Position = UDim2.new(0, 0, 1, PANEL_HEIGHT)
+		TweenService:Create(panel, SLIDE, { Position = UDim2.new(0, 0, 1, 0) }):Play()
 	else
 		openLayer.Visible = false
 	end
@@ -277,17 +326,19 @@ end
 
 -- Whether the chips button may open the shop (not while you are at a card table).
 function ShopGui.setCanOpen(canOpen: boolean)
+	atTable = not canOpen
 	purse.Active = canOpen
 	plus.Visible = canOpen
+	purseHolder.Visible = canOpen -- at the table the chips step aside; they come back when you earn some
 end
 
 function ShopGui.setTabs(tabs: { { key: string, text: string } })
 	for order, tab in ipairs(tabs) do
-		local item = button(tabRow, UDim2.fromOffset(132, 36), UDim2.new(), WINE)
+		local item = button(tabRow, UDim2.fromOffset(132, 44), UDim2.new(), WINE)
 		item.Name = "Tab_" .. tab.key
 		item.LayoutOrder = order
-		corner(item, 18)
-		label(item, tab.text, SANS, CREAM, UDim2.new(1, -24, 0, 14), UDim2.fromOffset(12, 11))
+		corner(item, 22)
+		label(item, tab.text, SANS, CREAM, UDim2.new(1, -24, 0, 14), UDim2.fromOffset(12, 15))
 		springy(item, function()
 			if ShopGui.onTab then
 				ShopGui.onTab(tab.key)

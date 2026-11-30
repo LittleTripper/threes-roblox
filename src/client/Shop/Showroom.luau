@@ -113,7 +113,7 @@ local function nameOver(model: Model, text: string)
 	local label = Instance.new("BillboardGui")
 	label.Name = "ShopName"
 	label.Size = UDim2.fromScale(5.5, 1)
-	label.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y / 2 + 1.4, 0)
+	label.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y / 2 + 0.8, 0)
 	label.Adornee = model
 	label.LightInfluence = 0
 	local name = Instance.new("TextLabel")

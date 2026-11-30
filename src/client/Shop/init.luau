@@ -7,6 +7,7 @@
 	to buy or wear goes to the server; nothing here changes what you own.
 ]]
 
+local GuiService = game:GetService("GuiService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -65,6 +66,7 @@ local tab: string = Catalog.CHARACTER
 local selected: string? = nil -- an item id, or a chip pack's product id as a string
 
 local function setControls(enabled: boolean)
+	GuiService.TouchControlsEnabled = enabled
 	local module = player:WaitForChild("PlayerScripts"):FindFirstChild("PlayerModule")
 	if module and module:IsA("ModuleScript") then
 		pcall(function()
@@ -235,6 +237,17 @@ end)
 
 player:GetAttributeChangedSignal("AtTable"):Connect(function()
 	ShopGui.setCanOpen(not player:GetAttribute("AtTable"))
+end)
+
+-- Anything else on this client can open or close the shop by setting this on the player
+-- (other screens, and tests that cannot tap).
+local REQUEST = "ShopRequested"
+player:GetAttributeChangedSignal(REQUEST):Connect(function()
+	if player:GetAttribute(REQUEST) then
+		Shop.open()
+	else
+		Shop.close()
+	end
 end)
 
 -- the round stage in the shop opens it too
