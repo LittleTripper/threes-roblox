@@ -8,7 +8,7 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
-local TEXT = "play cards at THREES  ·  dress up at WARDROBE"
+local TEXT = "Play cards at THREES  ·  Dress up at WARDROBE"
 local SHOW_SECONDS = 9
 local INTRO_WAIT_SECONDS = 15 -- if the intro never reports, carry on anyway
 local FADE = TweenInfo.new(1.2)

@@ -289,13 +289,31 @@ local function RewardsCard(props: Props): Frame
 				TextSize = 28,
 				TextColor3 = Theme.gold,
 			}),
+			Button({
+				name = "Close",
+				anchorPoint = Vector2.new(1, 0),
+				position = UDim2.new(1, -12, 0, 12),
+				size = UDim2.fromOffset(38, 40),
+				radius = 19,
+				lip = 3,
+				text = "X",
+				textSize = 15,
+				color = function(): Color3
+					return Theme.wineDeep
+				end,
+				outline = function(): Color3?
+					return Theme.gold
+				end,
+				enabled = props.open,
+				onTap = close,
+			}),
 			create("TextLabel")({
 				Name = "Hint",
 				Position = UDim2.fromOffset(0, 58),
 				Size = UDim2.new(1, 0, 0, 18),
 				BackgroundTransparency = 1,
 				FontFace = Theme.sansLight,
-				Text = "come back every day: the chips grow",
+				Text = "Come back every day. The reward grows.",
 				TextSize = 14,
 				TextColor3 = Theme.muted,
 			}),

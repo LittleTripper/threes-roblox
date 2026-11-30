@@ -39,6 +39,7 @@ local PANEL_HEIGHT = 212
 local PANEL_SPARE = 60 -- more panel hanging below the screen, so its bounce never shows a gap
 local PANEL_OUT_SECONDS = 0.35 -- the panel is kept until it has sunk out of sight
 local MENU_STAGGER = 0.08
+local MENU_BUTTONS = 4 -- SHOP, DAILY, RULES and MUSIC
 local SHOW_PAYMENT_SECONDS = 6 -- how long the purse shows at a card table after it is paid
 
 export type Focus = { name: string, detail: string, action: string, strong: boolean }
@@ -70,6 +71,8 @@ export type Props = {
 	onRules: (open: boolean) -> (),
 	onRewards: (open: boolean) -> (),
 	onClaim: () -> (),
+	musicOn: () -> boolean,
+	onMusic: () -> (),
 }
 
 local function ShopScreen(props: Props): ScreenGui
@@ -91,10 +94,10 @@ local function ShopScreen(props: Props): ScreenGui
 		tabHidden[i] = value
 		tabSprings[i] = spring
 	end
-	-- SHOP, DAILY and RULES under the purse
+	-- the row of menu buttons under the purse
 	local menuHidden: { () -> number } = {}
 	local menuSprings: { Ripple.Spring<number> } = {}
-	for i = 1, 3 do
+	for i = 1, MENU_BUTTONS do
 		local value, spring = Ripple.useSpring(1, Theme.spring.slide)
 		menuHidden[i] = value
 		menuSprings[i] = spring
@@ -169,7 +172,13 @@ local function ShopScreen(props: Props): ScreenGui
 		end
 	end)
 
-	local function menuButton(index: number, name: string, text: string, onTap: () -> (), lit: (() -> boolean)?): Frame
+	local function menuButton(
+		index: number,
+		name: string,
+		text: string | (() -> string),
+		onTap: () -> (),
+		lit: (() -> boolean)?
+	): Frame
 		local function isLit(): boolean
 			return if lit then lit() else false
 		end
@@ -273,6 +282,9 @@ local function ShopScreen(props: Props): ScreenGui
 			menuButton(3, "RulesButton", "RULES", function()
 				props.onRules(true)
 			end),
+			menuButton(4, "MusicButton", function(): string
+				return if props.musicOn() then "MUSIC" else "MUTED"
+			end, props.onMusic),
 
 			create("Frame")({
 				Name = "Open",

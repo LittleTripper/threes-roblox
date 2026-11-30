@@ -27,9 +27,9 @@ local REVEAL = TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.In
 
 -- one of these shows under the name: the three cards worth knowing before you sit down
 local TIPS = {
-	"a 2 goes on anything",
-	"after a 7, play 7 or lower",
-	"a 10 clears the pile",
+	"A 2 goes on anything.",
+	"After a 7, play a 7 or lower.",
+	"A 10 clears the pile.",
 }
 
 local player = Players.LocalPlayer

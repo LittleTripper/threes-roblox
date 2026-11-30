@@ -28,14 +28,14 @@ local OUT_SECONDS = 0.3
 
 -- the three cards with a power: the same words as the board by the club door
 local SPECIALS = {
-	{ rank = "2", word = "ANY", line = "goes on anything", color = Color3.fromRGB(86, 176, 140) },
-	{ rank = "7", word = "LOWER", line = "next card is 7 or lower", color = Color3.fromRGB(96, 196, 176) },
-	{ rank = "10", word = "CLEAR", line = "clears the pile, go again", color = Color3.fromRGB(232, 150, 60) },
+	{ rank = "2", word = "ANY", line = "Goes on anything.", color = Color3.fromRGB(86, 176, 140) },
+	{ rank = "7", word = "LOWER", line = "The next card must be 7 or lower.", color = Color3.fromRGB(96, 196, 176) },
+	{ rank = "10", word = "CLEAR", line = "Clears the pile. Go again.", color = Color3.fromRGB(232, 150, 60) },
 }
 local LINES = {
-	"play a card as high as the pile, or higher",
-	"nothing to play? take the pile",
-	"first to run out of cards wins",
+	"Play a card as high as the pile, or higher.",
+	"Nothing to play? Take the pile.",
+	"The first to run out of cards wins.",
 }
 
 export type Props = {

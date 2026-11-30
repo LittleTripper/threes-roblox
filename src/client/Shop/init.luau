@@ -51,11 +51,11 @@ local TABS = {
 	{ key = CHIPS_TAB, text = "CHIPS" },
 }
 local KIND_HINT: { [string]: string } = {
-	[Catalog.CHARACTER] = "who you are at the card table",
-	[Catalog.AURA] = "a glow that follows you",
-	[Catalog.HAT] = "for your own avatar",
-	[Catalog.WIN] = "plays over the table when you win",
-	[CHIPS_TAB] = "play a game to earn chips, or top up",
+	[Catalog.CHARACTER] = "Who you are at the card table.",
+	[Catalog.AURA] = "A glow that follows you.",
+	[Catalog.HAT] = "For your own avatar.",
+	[Catalog.WIN] = "Plays over the table when you win.",
+	[CHIPS_TAB] = "Play a game to earn chips, or top up here.",
 }
 -- one colour per item, for its card
 local SWATCH: { [string]: Color3 } = {
@@ -90,7 +90,9 @@ local selected = source(nil :: string?) -- an item id, or a chip pack's product 
 local atTable = source(player:GetAttribute("AtTable") == true)
 local covered = source(false) -- black over everything, for the camera's jump
 local rulesOpen = source(false)
+local CLAIMED_LINGER_SECONDS = 1.8
 local rewardsOpen = source(false)
+local musicOn = source(player:GetAttribute("MusicOff") ~= true)
 local deal = source(0) -- changes when the row of cards is dealt out again
 local denied = source(0) -- changes when something was not allowed
 local bought = source(nil :: string?) -- "<item id>#<serial>" for the thing just bought
@@ -170,7 +172,7 @@ local function focus(): ShopScreen.Focus
 		local title = if key == CHIPS_TAB then "Chips" else ""
 		return { name = title, detail = KIND_HINT[key] or "", action = "", strong = false }
 	elseif mine.wearing[item.kind] == item.id then
-		return { name = item.name, detail = "you are wearing this", action = "TAKE OFF", strong = false }
+		return { name = item.name, detail = "You are wearing this.", action = "TAKE OFF", strong = false }
 	elseif mine.owned[item.id] then
 		return { name = item.name, detail = KIND_HINT[item.kind] or "", action = "WEAR", strong = true }
 	elseif mine.chips >= item.price then
@@ -182,7 +184,7 @@ local function focus(): ShopScreen.Focus
 		}
 	end
 	local short = item.price - mine.chips
-	return { name = item.name, detail = ("%d more chips needed"):format(short), action = "GET CHIPS", strong = false }
+	return { name = item.name, detail = ("You need %d more chips."):format(short), action = "GET CHIPS", strong = false }
 end
 
 -- Is today's daily reward still to be claimed?
@@ -312,6 +314,12 @@ ProfileRemote.OnClientEvent:Connect(function(newProfile: Profile, note: ProfileN
 	if note and note.refused then
 		deny()
 	end
+	if note and note.daily then
+		-- the card stays long enough to show the chips arrive, then puts itself away
+		task.delay(CLAIMED_LINGER_SECONDS, function()
+			rewardsOpen(false)
+		end)
+	end
 	if isOpen() then
 		Showroom.showWearing(newProfile.wearing)
 	end
@@ -408,6 +416,12 @@ function Shop.start()
 			end,
 			onClaim = function()
 				WardrobeRemote:FireServer("daily")
+			end,
+			musicOn = musicOn,
+			onMusic = function()
+				-- ThreesMusic listens for this attribute
+				musicOn(not musicOn())
+				player:SetAttribute("MusicOff", not musicOn())
 			end,
 		})
 	end, player:WaitForChild("PlayerGui"))

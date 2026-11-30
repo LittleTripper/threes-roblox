@@ -165,11 +165,11 @@ local function showWaiting(meta: TableMeta)
 	if not houseFills and others == 0 then
 		Hud.setCaption("FRIENDS ONLY", "The deal needs one more player.")
 	elseif mine and mine.ready then
-		Hud.setCaption("WAITING", "dealing as soon as everyone taps, or in a moment")
+		Hud.setCaption("WAITING", "Dealing as soon as everyone taps, or in a moment.")
 	elseif others > 0 then
-		Hud.setCaption("TAP THE DECK TO DEAL", "the game starts when everyone has tapped")
+		Hud.setCaption("TAP THE DECK TO DEAL", "The game starts when everyone has tapped.")
 	else
-		Hud.setCaption("TAP THE DECK TO DEAL", "empty seats are filled by the house")
+		Hud.setCaption("TAP THE DECK TO DEAL", "The house plays the empty seats.")
 	end
 	TableView.showWaiting(seats)
 end
@@ -317,7 +317,7 @@ local function playPulled(current: View)
 			TableView.shakeCard(id)
 		end
 		-- say why, every time: a wiggle alone leaves a new player guessing
-		Hud.note(if isMyTurn(current) then Words.pileNeeds(current) else "wait for your turn")
+		Hud.note(if isMyTurn(current) then Words.pileNeeds(current) else "Wait for your turn.")
 		return
 	end
 	playsMade += 1
