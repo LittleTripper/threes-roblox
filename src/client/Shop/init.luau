@@ -32,12 +32,14 @@ local TABS = {
 	{ key = Catalog.CHARACTER, text = "CHARACTERS" },
 	{ key = Catalog.AURA, text = "AURAS" },
 	{ key = Catalog.HAT, text = "HATS" },
+	{ key = Catalog.WIN, text = "WIN MOMENTS" },
 	{ key = CHIPS_TAB, text = "CHIPS" },
 }
 local KIND_HINT: { [string]: string } = {
 	[Catalog.CHARACTER] = "who you are at the card table",
 	[Catalog.AURA] = "a glow that follows you",
 	[Catalog.HAT] = "for your own avatar",
+	[Catalog.WIN] = "plays over the table when you win",
 	[CHIPS_TAB] = "play a game to earn chips, or top up",
 }
 -- one colour per item, for its card
@@ -55,6 +57,9 @@ local SWATCH: { [string]: Color3 } = {
 	tophat = Color3.fromRGB(40, 36, 44),
 	dealer = Color3.fromRGB(46, 140, 110),
 	crown = Color3.fromRGB(226, 184, 84),
+	confetti = Color3.fromRGB(214, 70, 80),
+	fireworks = Color3.fromRGB(120, 190, 255),
+	goldrain = Color3.fromRGB(255, 226, 140),
 }
 
 local Shop = {}

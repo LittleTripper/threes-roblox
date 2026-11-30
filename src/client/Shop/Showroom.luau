@@ -209,6 +209,10 @@ function Showroom.showItem(item: Item, wearing: { [string]: string })
 		return
 	end
 	local model = mannequin or standMannequin()
+	local platform = stage()
+	if item.kind == Catalog.WIN and platform then
+		Looks.celebrate(workspace, platform.Position + Vector3.new(0, 2, 0), item.id)
+	end
 	if model then
 		-- what you already wear, with this item swapped in
 		local look = table.clone(wearing)

@@ -118,6 +118,14 @@ local function sendTo(T: GameTable, p: number, events: { GameEvent }?)
 end
 
 local function broadcast(T: GameTable, events: { GameEvent }?)
+	for _, event in ipairs(events or {}) do
+		if event.type == "win" then
+			-- the winner's own win moment plays for everyone at the table
+			local winner = T.seats[event.player].player
+			local profile = winner and PlayerData.get(winner)
+			T.model:SetAttribute("WinMoment", profile and profile.wearing[Catalog.WIN])
+		end
+	end
 	for p = 1, #T.seats do
 		sendTo(T, p, events)
 	end

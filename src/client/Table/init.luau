@@ -25,6 +25,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local shared = ReplicatedStorage:WaitForChild("Threes")
 local Layout = require(shared:WaitForChild("TableLayout"))
+local Looks = require(shared:WaitForChild("Looks"))
 local Types = require(shared:WaitForChild("Types"))
 
 local Animals = require(script.Animals)
@@ -485,6 +486,12 @@ end
 
 local function showWin(event: GameEvent)
 	Effects.shockwave(Scene.pileTopPosition(), CardFactory.GOLD)
+	-- the winner's own win moment, if they wear one (the server names it on the table)
+	local tableModel, effects = Scene.tableModel, Scene.fxFolder
+	local moment = tableModel and tableModel:GetAttribute("WinMoment")
+	if effects and typeof(moment) == "string" then
+		Looks.celebrate(effects, Scene.pileTopPosition() + Vector3.new(0, 2, 0), moment)
+	end
 	for seat = 1, Scene.seatCount do
 		Animals.emote(seat, if seat == event.player then "happy" else "sad")
 	end

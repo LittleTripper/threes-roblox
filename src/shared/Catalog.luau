@@ -17,7 +17,8 @@ local Catalog = {}
 Catalog.CHARACTER = "character" -- who sits in your chair at the table
 Catalog.AURA = "aura" -- a glow that follows you
 Catalog.HAT = "hat"
-Catalog.KINDS = { Catalog.CHARACTER, Catalog.AURA, Catalog.HAT }
+Catalog.WIN = "win" -- what bursts over the table when you win a game
+Catalog.KINDS = { Catalog.CHARACTER, Catalog.AURA, Catalog.HAT, Catalog.WIN }
 
 Catalog.PAY_FOR_PLAYING = 20 -- chips for finishing a game
 Catalog.PAY_FOR_WINNING = 30 -- and this many more for winning it
@@ -40,6 +41,10 @@ Catalog.ITEMS = {
 	{ id = "tophat", kind = "hat", name = "Top Hat", price = 160 },
 	{ id = "dealer", kind = "hat", name = "Dealer's Visor", price = 120 },
 	{ id = "crown", kind = "hat", name = "Crown", price = 350 },
+	-- win moments (drawn by Looks)
+	{ id = "confetti", kind = "win", name = "Confetti", price = 200 },
+	{ id = "fireworks", kind = "win", name = "Fireworks", price = 350 },
+	{ id = "goldrain", kind = "win", name = "Gold Rain", price = 500 },
 } :: { Item }
 
 Catalog.CHIP_PACKS = {
