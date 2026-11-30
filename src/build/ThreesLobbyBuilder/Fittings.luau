@@ -22,7 +22,7 @@ function Fittings.wainscot(parent: Instance, from: Vector3, to: Vector3, normal:
 	local h = Kit.WAINSCOT
 	Kit.block(parent, "Wainscot", Vector3.new(length, h, 0.3), Kit.place(frame, 0, h / 2, 0.15), color)
 	Kit.block(parent, "WallRail", Vector3.new(length, 0.3, 0.5), Kit.place(frame, 0, h + 0.15, 0.25), Kit.WOOD, WOOD)
-	Kit.block(parent, "Skirting", Vector3.new(length, 0.5, 0.42), Kit.place(frame, 0, 0.25, 0.21), Kit.WOOD_DARK, WOOD)
+	Kit.block(parent, "Skirting", Vector3.new(length, 0.5, 0.5), Kit.place(frame, 0, 0.25, 0.25), Kit.WOOD_DARK, WOOD)
 	-- raised panels break the long run up; one every four studs or so
 	local panels = math.max(1, math.floor(length / 4))
 	local width = length / panels
@@ -32,8 +32,8 @@ function Fittings.wainscot(parent: Instance, from: Vector3, to: Vector3, normal:
 		Kit.block(
 			parent,
 			"Panel",
-			Vector3.new(width - 0.9, h - 1.7, 0.08),
-			Kit.place(frame, x, h / 2 + 0.1, 0.32),
+			Vector3.new(width - 0.9, h - 1.7, Kit.STEP * 2),
+			Kit.place(frame, x, h / 2 + 0.1, 0.3),
 			shade
 		)
 	end
@@ -59,9 +59,25 @@ function Fittings.picture(
 	height: number?
 ): Part
 	local w, h = width or 3.4, height or 4.4
-	Kit.block(parent, "Frame", Vector3.new(w + 0.6, h + 0.6, 0.24), Kit.place(frame, x, y, 0.12), Kit.WOOD_DARK, WOOD)
-	Kit.block(parent, "FrameGilt", Vector3.new(w + 0.2, h + 0.2, 0.26), Kit.place(frame, x, y, 0.14), Kit.BRASS, METAL)
-	local canvas = Kit.block(parent, "Canvas", Vector3.new(w, h, 0.28), Kit.place(frame, x, y, 0.15), Kit.CREAM)
+	-- wood, gilt, canvas: each a step proud of the one behind
+	local step = Kit.STEP
+	Kit.block(
+		parent,
+		"Frame",
+		Vector3.new(w + 0.6, h + 0.6, step * 2),
+		Kit.place(frame, x, y, step),
+		Kit.WOOD_DARK,
+		WOOD
+	)
+	Kit.block(
+		parent,
+		"FrameGilt",
+		Vector3.new(w + 0.2, h + 0.2, step * 3),
+		Kit.place(frame, x, y, step * 1.5),
+		Kit.BRASS,
+		METAL
+	)
+	local canvas = Kit.block(parent, "Canvas", Vector3.new(w, h, step * 4), Kit.place(frame, x, y, step * 2), Kit.CREAM)
 	Kit.paint(canvas, glyph, ink, 0.72)
 	return canvas
 end
@@ -100,8 +116,8 @@ function Fittings.sideboard(parent: Instance, frame: CFrame, x: number)
 		end
 	end
 	for _, dx in { -1.6, 1.6 } do
-		Kit.block(parent, "SideboardDoor", Vector3.new(2.7, 2.3, 0.08), at(dx, 1.9, 0.92), Kit.WOOD_DARK, WOOD)
-		Kit.ball(parent, "Knob", 0.22, at(dx - math.sign(dx) * 1.05, 1.9, 1.02), Kit.BRASS, METAL)
+		Kit.block(parent, "SideboardDoor", Vector3.new(2.7, 2.3, Kit.STEP * 2), at(dx, 1.9, 0.9), Kit.WOOD_DARK, WOOD)
+		Kit.ball(parent, "Knob", 0.22, at(dx - math.sign(dx) * 1.05, 1.9, 0.9 + Kit.STEP + 0.08), Kit.BRASS, METAL)
 	end
 	Fittings.tableLamp(parent, at(-2.1, 3.61, 0))
 	local decks = {
@@ -118,8 +134,16 @@ end
 -- A round rug with a border. `at` is its centre on the floor.
 function Fittings.rug(parent: Instance, at: Vector3, diameter: number, color: Color3)
 	local y = Kit.FLOOR_Y
-	Kit.post(parent, "RugBorder", diameter + 1, 0.08, Vector3.new(at.X, y + 0.04, at.Z), Kit.BRASS:Lerp(color, 0.45))
-	local pile = Kit.post(parent, "Rug", diameter, 0.1, Vector3.new(at.X, y + 0.05, at.Z), color)
+	local step = Kit.STEP
+	Kit.post(
+		parent,
+		"RugBorder",
+		diameter + 1,
+		step,
+		Vector3.new(at.X, y + step / 2, at.Z),
+		Kit.BRASS:Lerp(color, 0.45)
+	)
+	local pile = Kit.post(parent, "Rug", diameter, step * 2, Vector3.new(at.X, y + step, at.Z), color)
 	Kit.texture(pile, Enum.Material.Carpet, Kit.CARPET)
 end
 
@@ -208,8 +232,8 @@ function Fittings.bookcase(parent: Instance, frame: CFrame, x: number, width: nu
 	Kit.block(
 		parent,
 		"BookcaseBack",
-		Vector3.new(width, height, 0.2),
-		Kit.place(frame, x, height / 2, 0.1),
+		Vector3.new(width, height, 0.7), -- deep enough to cover the panelling behind it
+		Kit.place(frame, x, height / 2, 0.35),
 		Kit.WOOD_DARK,
 		WOOD
 	)

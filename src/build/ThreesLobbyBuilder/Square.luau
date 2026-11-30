@@ -40,24 +40,44 @@ end
 
 local function ground(parent: Instance)
 	local half = Square.HALF
-	local cobbles = Kit.block(
-		parent,
-		"Ground",
-		Vector3.new(half * 2 + 24, 1, half * 2 + 24),
-		Vector3.new(0, Kit.FLOOR_Y - 0.5, 0),
-		Color3.fromRGB(58, 56, 62),
-		Enum.Material.Cobblestone,
-		true
-	)
-	cobbles.CastShadow = false
-	-- a paved circle round the fountain, and paths from it to the club, the shop and the gate
+	local skirt = 12 -- how far the cobbles run under the house fronts
+	local club, shop = Square.CLUB_HALF_WIDTH, Square.SHOP_HALF_WIDTH
+	local function cobbles(fromX: number, toX: number, fromZ: number, toZ: number)
+		local part = Kit.block(
+			parent,
+			"Ground",
+			Vector3.new(toX - fromX, 1, toZ - fromZ),
+			Vector3.new((fromX + toX) / 2, Kit.FLOOR_Y - 0.5, (fromZ + toZ) / 2),
+			Color3.fromRGB(58, 56, 62),
+			Enum.Material.Cobblestone,
+			true
+		)
+		part.CastShadow = false
+	end
+	-- The square itself, then a skirt under the houses. The skirt leaves out the club and
+	-- the shop: their own floors are there, and two floors in one place flicker.
+	cobbles(-half, half, -half, half)
+	cobbles(-half - skirt, half + skirt, half, half + skirt) -- south
+	cobbles(-half - skirt, -half, -half - skirt, half) -- west
+	cobbles(-half, -club, -half - skirt, -half) -- north, either side of the club
+	cobbles(club, half + skirt, -half - skirt, -half)
+	cobbles(half, half + skirt, -half, -shop) -- east, either side of the shop
+	cobbles(half, half + skirt, shop, half)
+
+	-- Paving, each layer one step above the last: the paths, a dark kerb, then the
+	-- circle round the fountain.
+	local step = Kit.STEP
 	local paving = Color3.fromRGB(84, 78, 76)
-	Kit.post(parent, "Paving", 46, 0.06, Vector3.new(0, Kit.FLOOR_Y + 0.03, 0), paving, Enum.Material.Pavement)
-	Kit.post(parent, "PavingRing", 50, 0.04, Vector3.new(0, Kit.FLOOR_Y + 0.02, 0), Kit.STONE_DARK, Enum.Material.Slate)
+	local function slab(name: string, diameter: number, layers: number, color: Color3, material: Enum.Material)
+		local height = step * layers
+		Kit.post(parent, name, diameter, height, Vector3.new(0, Kit.FLOOR_Y + height / 2, 0), color, material)
+	end
+	slab("PavingRing", 50, 2, Kit.STONE_DARK, Enum.Material.Slate)
+	slab("Paving", 46, 3, paving, Enum.Material.Pavement)
 	local paths = {
-		{ size = Vector3.new(14, 0.06, 40), at = Vector3.new(0, Kit.FLOOR_Y + 0.03, -41) },
-		{ size = Vector3.new(14, 0.06, 40), at = Vector3.new(0, Kit.FLOOR_Y + 0.03, 41) },
-		{ size = Vector3.new(40, 0.06, 12), at = Vector3.new(41, Kit.FLOOR_Y + 0.03, 0) },
+		{ size = Vector3.new(14, step, 40), at = Vector3.new(0, Kit.FLOOR_Y + step / 2, -41) },
+		{ size = Vector3.new(14, step, 40), at = Vector3.new(0, Kit.FLOOR_Y + step / 2, 41) },
+		{ size = Vector3.new(40, step, 12), at = Vector3.new(41, Kit.FLOOR_Y + step / 2, 0) },
 	}
 	for _, path in paths do
 		Kit.block(parent, "Path", path.size, path.at, paving, Enum.Material.Pavement)

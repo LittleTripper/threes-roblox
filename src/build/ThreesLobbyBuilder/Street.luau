@@ -32,7 +32,8 @@ export type Front = {
 	roof: Color3?,
 }
 
--- A window: a lit or dark pane in a frame with a cross bar. `at` is its centre on the wall.
+-- A window: a lit or dark pane set back behind a frame with a cross bar. `x`, `y` is its
+-- centre on the wall. From the wall outwards, one Kit.STEP apart: pane, curtains, frame.
 function Street.window(
 	parent: Instance,
 	frame: CFrame,
@@ -43,19 +44,34 @@ function Street.window(
 	lit: boolean
 )
 	local trim = Color3.fromRGB(44, 34, 30)
-	Kit.block(
-		parent,
-		"WindowFrame",
-		Vector3.new(width + 0.5, height + 0.5, 0.24),
-		Kit.place(frame, x, y, 0.1),
-		trim,
-		WOOD
-	)
-	local pane = Kit.block(
-		parent,
+	local step = Kit.STEP
+	-- a slab whose front face stands `out` from the wall and whose back is buried in it
+	local function layer(
+		name: string,
+		w: number,
+		h: number,
+		dx: number,
+		dy: number,
+		out: number,
+		color: Color3,
+		material: Enum.Material?
+	): Part
+		return Kit.block(
+			parent,
+			name,
+			Vector3.new(w, h, out + 0.2),
+			Kit.place(frame, x + dx, y + dy, (out - 0.2) / 2),
+			color,
+			material
+		)
+	end
+	local pane = layer(
 		"WindowPane",
-		Vector3.new(width, height, 0.26),
-		Kit.place(frame, x, y, 0.12),
+		width,
+		height,
+		0,
+		0,
+		step,
 		if lit then WINDOW_GLOW else Kit.NIGHT,
 		if lit then NEON else Enum.Material.Glass
 	)
@@ -63,31 +79,27 @@ function Street.window(
 	if lit then
 		-- drawn-back curtains, so a lit window is a room and not an orange square
 		for _, side in { -1, 1 } do
-			local curtainAt = Kit.place(frame, x + side * width * 0.39, y, 0.14)
-			Kit.block(
-				parent,
-				"Curtain",
-				Vector3.new(width * 0.2, height, 0.27),
-				curtainAt,
-				CURTAIN,
-				Enum.Material.Fabric
-			)
+			layer("Curtain", width * 0.2, height, side * width * 0.4, 0, step * 2, CURTAIN, Enum.Material.Fabric)
 		end
 	end
-	Kit.block(parent, "WindowBar", Vector3.new(0.16, height, 0.3), Kit.place(frame, x, y, 0.13), trim, WOOD)
-	Kit.block(
-		parent,
-		"WindowBar",
-		Vector3.new(width, 0.16, 0.3),
-		Kit.place(frame, x, y + height * 0.12, 0.13),
-		trim,
-		WOOD
-	)
+	-- the frame is four bars round the pane, not a board behind it, so the pane sits in a recess
+	local rail, front = 0.3, step * 3
+	layer("WindowFrame", width + rail * 2, rail, 0, height / 2 + rail / 2, front, trim, WOOD)
+	layer("WindowFrame", width + rail * 2, rail, 0, -height / 2 - rail / 2, front, trim, WOOD)
+	for _, side in { -1, 1 } do
+		layer("WindowFrame", rail, height, side * (width / 2 + rail / 2), 0, front, trim, WOOD)
+	end
+	-- the upright bar is in two pieces so it never shares a face with the cross bar
+	local barY = height * 0.12
+	layer("WindowBar", width, 0.16, 0, barY, front, trim, WOOD)
+	local above, below = height / 2 - barY - 0.08, height / 2 + barY - 0.08
+	layer("WindowBar", 0.16, above, 0, barY + 0.08 + above / 2, front, trim, WOOD)
+	layer("WindowBar", 0.16, below, 0, barY - 0.08 - below / 2, front, trim, WOOD)
 	Kit.block(
 		parent,
 		"WindowSill",
-		Vector3.new(width + 0.9, 0.22, 0.6),
-		Kit.place(frame, x, y - height / 2 - 0.3, 0.3),
+		Vector3.new(width + 0.9, 0.22, 0.9),
+		Kit.place(frame, x, y - height / 2 - rail - 0.11, 0.35),
 		Kit.STONE
 	)
 end
@@ -136,19 +148,20 @@ function Street.sign(
 	height: number,
 	text: string
 ): Part
+	-- a brass edge with the board standing one step proud of it
 	Kit.block(
 		parent,
 		"SignTrim",
-		Vector3.new(width + 0.4, height + 0.4, 0.2),
-		Kit.place(frame, x, y, 0.2),
+		Vector3.new(width + 0.4, height + 0.4, 0.3),
+		Kit.place(frame, x, y, 0.15),
 		Kit.BRASS,
 		METAL
 	)
 	local board = Kit.block(
 		parent,
 		"Sign",
-		Vector3.new(width, height, 0.24),
-		Kit.place(frame, x, y, 0.24),
+		Vector3.new(width, height, 0.3 + Kit.STEP),
+		Kit.place(frame, x, y, (0.3 + Kit.STEP) / 2),
 		Color3.fromRGB(46, 16, 22)
 	)
 	local label = Kit.paint(board, text, Color3.fromRGB(232, 196, 110), 0.84)
@@ -192,14 +205,6 @@ function Street.front(parent: Instance, frame: CFrame, x: number, spec: Front, s
 	)
 	Kit.block(
 		model,
-		"Footing",
-		Vector3.new(w + 0.2, 1.2, 0.5),
-		Kit.place(frame, x, 0.6, 0.1),
-		Kit.STONE_DARK,
-		Enum.Material.Slate
-	)
-	Kit.block(
-		model,
 		"Cornice",
 		Vector3.new(w + 0.6, 0.6, 1.2),
 		Kit.place(frame, x, h - 0.1, 0.3),
@@ -229,40 +234,67 @@ function Street.front(parent: Instance, frame: CFrame, x: number, spec: Front, s
 	-- ground floor: a door on one side and a shop window beside it
 	local doorSide = if random:NextNumber() < 0.5 then -1 else 1
 	local doorX = x + doorSide * (w / 2 - 2.6)
-	Kit.block(
-		model,
-		"DoorFrame",
-		Vector3.new(3.6, 6.8, 0.24),
-		Kit.place(frame, doorX, 3.4, 0.1),
-		Color3.fromRGB(44, 34, 30),
-		WOOD
-	)
+	-- the door is set back one step behind its frame; the stone footing stops either side of it
 	local doorColor = spec.awning or Kit.WOOD
+	local trim = Color3.fromRGB(44, 34, 30)
 	Kit.block(
 		model,
 		"Door",
-		Vector3.new(3, 6.4, 0.3),
-		Kit.place(frame, doorX, 3.2, 0.14),
+		Vector3.new(3, 6.4, 0.2 + Kit.STEP),
+		Kit.place(frame, doorX, 3.2, (Kit.STEP - 0.2) / 2),
 		doorColor:Lerp(Color3.new(0, 0, 0), 0.35),
 		WOOD
 	)
-	Kit.ball(model, "DoorKnob", 0.3, Kit.place(frame, doorX - doorSide * 1.05, 3.1, 0.34), Kit.BRASS, METAL)
+	local frameOut = Kit.STEP * 3
+	for _, jamb in { -1, 1 } do
+		Kit.block(
+			model,
+			"DoorFrame",
+			Vector3.new(0.3, 6.4, 0.2 + frameOut),
+			Kit.place(frame, doorX + jamb * 1.65, 3.2, (frameOut - 0.2) / 2),
+			trim,
+			WOOD
+		)
+	end
+	Kit.block(
+		model,
+		"DoorFrame",
+		Vector3.new(3.6, 0.4, 0.2 + frameOut),
+		Kit.place(frame, doorX, 6.6, (frameOut - 0.2) / 2),
+		trim,
+		WOOD
+	)
+	Kit.ball(model, "DoorKnob", 0.3, Kit.place(frame, doorX - doorSide * 1.05, 3.1, Kit.STEP + 0.12), Kit.BRASS, METAL)
+	local footingOut = 0.35
+	for _, piece in { { x - w / 2 - 0.1, doorX - 1.8 }, { doorX + 1.8, x + w / 2 + 0.1 } } do
+		local from, to = piece[1], piece[2]
+		if to - from > 0.2 then
+			Kit.block(
+				model,
+				"Footing",
+				Vector3.new(to - from, 1.2, 0.2 + footingOut),
+				Kit.place(frame, (from + to) / 2, 0.6, (footingOut - 0.2) / 2),
+				Kit.STONE_DARK,
+				Enum.Material.Slate
+			)
+		end
+	end
 	local shopWidth = w - 7.5
 	local shopX = x - doorSide * 2.2
 	Street.window(model, frame, shopX, 4.1, shopWidth, 4.4, random:NextNumber() < 0.75)
 	if spec.awning then
-		local awningAt = Kit.place(frame, shopX, 7.5, 1.3) * CFrame.Angles(math.rad(-22), 0, 0)
-		Kit.block(model, "Awning", Vector3.new(shopWidth + 1.2, 0.2, 3), awningAt, spec.awning, Enum.Material.Fabric)
-		local stripes = math.floor(shopWidth / 2)
-		for i = 1, stripes do
-			local sx = shopX - shopWidth / 2 + (i - 0.5) * (shopWidth / stripes)
-			local stripeAt = Kit.place(frame, sx, 7.52, 1.3) * CFrame.Angles(math.rad(-22), 0, 0)
+		-- strips side by side, never one cloth laid on another
+		local strips = math.floor(shopWidth / 2) * 2 + 1
+		local span = shopWidth + 1.2
+		for i = 1, strips do
+			local sx = shopX - span / 2 + (i - 0.5) * (span / strips)
+			local stripAt = Kit.place(frame, sx, 7.5, 1.3) * CFrame.Angles(math.rad(-22), 0, 0)
 			Kit.block(
 				model,
-				"AwningStripe",
-				Vector3.new(shopWidth / stripes / 2, 0.22, 3.02),
-				stripeAt,
-				Kit.CREAM,
+				"Awning",
+				Vector3.new(span / strips, 0.2, 3),
+				stripAt,
+				if i % 2 == 1 then spec.awning else Kit.CREAM,
 				Enum.Material.Fabric
 			)
 		end

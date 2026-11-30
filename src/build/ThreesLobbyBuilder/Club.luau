@@ -150,8 +150,8 @@ local function shell(parent: Instance)
 	local runner = Kit.block(
 		parent,
 		"Runner",
-		Vector3.new(7, 0.08, DEPTH - 18),
-		Vector3.new(0, Kit.FLOOR_Y + 0.04, midZ + 4),
+		Vector3.new(7, Kit.STEP, DEPTH - 18),
+		Vector3.new(0, Kit.FLOOR_Y + Kit.STEP / 2, midZ + 4),
 		Kit.WINE
 	)
 	Kit.texture(runner, Enum.Material.Carpet, Kit.CARPET)
@@ -238,7 +238,8 @@ local function face(parent: Instance)
 		Kit.WOOD_DARK,
 		WOOD
 	)
-	local mat = Kit.block(parent, "Doormat", Vector3.new(10, 0.08, 4), Kit.place(frame, 0, 0.04, 2.4), Kit.WINE)
+	local mat =
+		Kit.block(parent, "Doormat", Vector3.new(10, Kit.STEP * 2, 4), Kit.place(frame, 0, Kit.STEP, 2.4), Kit.WINE)
 	Kit.texture(mat, Enum.Material.Carpet, Kit.CARPET)
 end
 
@@ -303,9 +304,14 @@ local function bay(parent: Instance, index: number, spec: Bay)
 		WOOD
 	)
 	local aisleSide = Kit.wall(Vector3.new(aisleX - sx * 0.55, 0, middle), Vector3.new(-sx, 0, 0))
-	Kit.block(model, "PlaqueBack", Vector3.new(3, 2.6, 0.2), Kit.place(aisleSide, 0, 13.2, 0.05), Kit.WOOD_DARK, WOOD)
-	local plaque =
-		Kit.block(model, "Plaque", Vector3.new(2.5, 2.1, 0.22), Kit.place(aisleSide, 0, 13.2, 0.1), Kit.CREAM)
+	Kit.block(model, "PlaqueBack", Vector3.new(3, 2.6, 0.2), Kit.place(aisleSide, 0, 13.2, 0.1), Kit.WOOD_DARK, WOOD)
+	local plaque = Kit.block(
+		model,
+		"Plaque",
+		Vector3.new(2.5, 2.1, 0.2 + Kit.STEP),
+		Kit.place(aisleSide, 0, 13.2, (0.2 + Kit.STEP) / 2),
+		Kit.CREAM
+	)
 	Kit.paint(plaque, spec.suit, spec.ink, 0.85)
 	local pips = Kit.group(model, "DoorPips")
 	for seat = 1, 4 do

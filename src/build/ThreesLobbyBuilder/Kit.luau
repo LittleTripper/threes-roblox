@@ -2,6 +2,9 @@
 --[[
 	Kit — the measurements, colours and basic pieces the club is built from.
 
+	No two faces may share a plane unless they are the same colour and material: see
+	Kit.STEP. ClipCheck (beside this module) finds any that do.
+
 	Everything is an anchored Part. Only pieces passed `solid` can be walked into
 	or cast a shadow; the rest is decoration and costs nothing in physics.
 
@@ -15,6 +18,11 @@ local Kit = {
 	HEIGHT = 16, -- ceilings indoors
 	FLOOR_Y = 0.3,
 	WAINSCOT = 4.6, -- height of the wood panelling
+
+	-- The least that two faces looking the same way may be apart where one lies over the
+	-- other. Any closer and they flicker ("z-fight") from across the square. Every layered
+	-- piece (window in wall, rug on floor, panel on panelling) steps out by at least this.
+	STEP = 0.15,
 
 	WOOD = Color3.fromRGB(46, 34, 30),
 	WOOD_DARK = Color3.fromRGB(32, 25, 23),
