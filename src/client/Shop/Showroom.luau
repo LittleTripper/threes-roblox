@@ -38,7 +38,7 @@ local shop: Model? = nil
 local goal = CFrame.new()
 local mannequin: Model? = nil
 local turned = 0
-local labels: { BillboardGui } = {}
+local labels: { [Model]: BillboardGui } = {} -- a name over each character; only the chosen one shows
 local open = false
 local showingCharacters = false
 local ring: Highlight? = nil -- the gold outline round the character you are looking at
@@ -56,7 +56,7 @@ end
 
 -- The animal on show for a character item.
 local function animalFor(item: Item): Model?
-	local model = shop and item.bot and shop:FindFirstChild("Animal" .. item.bot)
+	local model = shop and shop:FindFirstChild("Character_" .. item.id)
 	return if model and model:IsA("Model") then model else nil
 end
 
@@ -132,7 +132,8 @@ local function nameOver(model: Model, text: string)
 	name.TextStrokeTransparency = 0.6
 	name.Parent = label
 	label.Parent = model
-	table.insert(labels, label)
+	label.Enabled = false
+	labels[model] = label
 end
 
 -- Opens the room: takes the camera and names the characters. Returns false if the shop is not there.
@@ -176,7 +177,7 @@ function Showroom.close()
 		ring:Destroy()
 		ring = nil
 	end
-	for _, label in ipairs(labels) do
+	for _, label in labels do
 		label:Destroy()
 	end
 	table.clear(labels)
@@ -190,8 +191,8 @@ function Showroom.showKind(kind: Types.ItemKind)
 	if not platform then
 		return
 	end
-	for _, label in ipairs(labels) do
-		label.Enabled = kind == Catalog.CHARACTER
+	for _, label in labels do
+		label.Enabled = false
 	end
 	showingCharacters = kind == Catalog.CHARACTER
 	if ring then
@@ -200,10 +201,16 @@ function Showroom.showKind(kind: Types.ItemKind)
 	if kind == Catalog.CHARACTER then
 		clearMannequin()
 		-- all four plinths at once
-		local first, last = animalFor(Catalog.ofKind(kind)[1]), animalFor(Catalog.ofKind(kind)[4])
-		if first and last then
-			local middle = (first:GetPivot().Position + last:GetPivot().Position) / 2
-			goal = viewOf(middle + Vector3.new(0, 0.6, 0), 17, 3.4, 0)
+		local sum, count = Vector3.zero, 0
+		for _, item in ipairs(Catalog.ofKind(kind)) do
+			local animal = animalFor(item)
+			if animal then
+				sum += animal:GetPivot().Position
+				count += 1
+			end
+		end
+		if count > 0 then
+			goal = viewOf(sum / count + Vector3.new(0, 1.2, 0), 23, 3.6, 0)
 		end
 	else
 		if not mannequin then
@@ -219,6 +226,9 @@ function Showroom.showItem(item: Item, wearing: { [string]: string })
 		local animal = animalFor(item)
 		if animal then
 			goal = viewOf(animal:GetPivot().Position + Vector3.new(0, 1.8, 0), 13, 1.8, 1.4)
+			for model, label in labels do
+				label.Enabled = model == animal
+			end
 			local outline = ring or Instance.new("Highlight")
 			outline.FillTransparency = 1
 			outline.OutlineColor = Color3.fromRGB(226, 184, 84)

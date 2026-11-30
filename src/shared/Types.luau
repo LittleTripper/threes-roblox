@@ -170,12 +170,16 @@ export type TableMeta = {
 -- (Declared as string: see ItemKind's values in Catalog.)
 export type ItemKind = string
 
+-- A character's colours. Anything left out keeps the house animal's own.
+export type Tint = { fur: Color3?, clothes: Color3?, bow: Color3?, accent: Color3?, ears: Color3? }
+
 export type Item = {
 	id: string,
 	kind: ItemKind,
 	name: string,
 	price: number, -- in chips
-	bot: number?, -- characters: which of the table's animals this is
+	bot: number?, -- characters: which of the table's animals this is built from
+	tint: Tint?, -- characters: its own colours, when it is not the house animal itself
 }
 
 -- Chips for Robux. `product` is the developer product's id on Roblox.

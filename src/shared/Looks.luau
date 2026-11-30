@@ -7,6 +7,8 @@
 	Roblox's own particle textures: nothing to download, nothing to moderate.
 ]]
 
+local Types = require(script.Parent.Types)
+
 local Looks = {}
 
 local AURA_NAME = "ThreesAura"
@@ -164,6 +166,39 @@ function Looks.setAura(character: Model, id: string?)
 	light.Range = 9
 	light.Shadows = false
 	light.Parent = holder
+end
+
+----------------------------------------------------------------------
+-- characters
+----------------------------------------------------------------------
+
+-- Which of an animal's parts take which of a tint's colours.
+local TINTED: { [string]: string } = {
+	Head = "fur",
+	Lower = "fur",
+	ArmRPaw = "fur",
+	ArmLPaw = "fur",
+	Body = "clothes",
+	ArmR = "clothes",
+	ArmL = "clothes",
+	Bow = "bow",
+	Accent = "accent",
+	EarIn = "ears",
+}
+
+-- Recolours a toy animal into one of the characters built from it.
+function Looks.tint(animal: Model, tint: Types.Tint?)
+	if not tint then
+		return
+	end
+	local colors = tint :: { [string]: Color3 }
+	for _, part in ipairs(animal:GetChildren()) do
+		local role = TINTED[part.Name]
+		local color = role and colors[role]
+		if color and part:IsA("BasePart") then
+			part.Color = color
+		end
+	end
 end
 
 ----------------------------------------------------------------------

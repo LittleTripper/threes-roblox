@@ -13,6 +13,8 @@ type ChipPack = Types.ChipPack
 
 local Catalog = {}
 
+local rgb = Color3.fromRGB
+
 -- The kinds of item. You wear at most one of each.
 Catalog.CHARACTER = "character" -- who sits in your chair at the table
 Catalog.AURA = "aura" -- a glow that follows you
@@ -30,6 +32,65 @@ Catalog.ITEMS = {
 	{ id = "rusty", kind = "character", name = "Rusty", price = 300, bot = 2 },
 	{ id = "clover", kind = "character", name = "Clover", price = 450, bot = 3 },
 	{ id = "bruno", kind = "character", name = "Bruno", price = 450, bot = 4 },
+	-- more characters: a house animal's shape in its own colours
+	{
+		id = "snowball",
+		kind = "character",
+		name = "Snowball",
+		price = 600,
+		bot = 1,
+		tint = {
+			fur = rgb(244, 242, 236),
+			clothes = rgb(40, 56, 96),
+			bow = rgb(190, 50, 60),
+			ears = rgb(244, 190, 200),
+		},
+	},
+	{
+		id = "shadow",
+		kind = "character",
+		name = "Shadow",
+		price = 700,
+		bot = 2,
+		tint = { fur = rgb(52, 50, 62), clothes = rgb(132, 30, 42), bow = rgb(226, 184, 84), ears = rgb(110, 90, 120) },
+	},
+	{
+		id = "honey",
+		kind = "character",
+		name = "Honey",
+		price = 700,
+		bot = 3,
+		tint = { fur = rgb(232, 186, 104), clothes = rgb(40, 110, 110), ears = rgb(250, 220, 170) },
+	},
+	{
+		id = "bao",
+		kind = "character",
+		name = "Bao",
+		price = 800,
+		bot = 4,
+		tint = { fur = rgb(240, 238, 232), clothes = rgb(34, 32, 38), bow = rgb(80, 150, 90), ears = rgb(34, 32, 38) },
+	},
+	{
+		id = "mint",
+		kind = "character",
+		name = "Mint",
+		price = 900,
+		bot = 3,
+		tint = { fur = rgb(160, 220, 190), clothes = rgb(244, 236, 214), ears = rgb(240, 250, 240) },
+	},
+	{
+		id = "duke",
+		kind = "character",
+		name = "Duke",
+		price = 1200,
+		bot = 4,
+		tint = {
+			fur = rgb(226, 184, 84),
+			clothes = rgb(84, 40, 110),
+			bow = rgb(244, 236, 214),
+			accent = rgb(226, 184, 84),
+		},
+	},
 	-- auras (drawn by Looks)
 	{ id = "ember", kind = "aura", name = "Ember", price = 150 },
 	{ id = "frost", kind = "aura", name = "Frost", price = 150 },

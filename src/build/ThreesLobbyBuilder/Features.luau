@@ -4,7 +4,12 @@
 	the hanging lamp.
 ]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+
+local shared = ReplicatedStorage:WaitForChild("Threes")
+local Catalog = require(shared:WaitForChild("Catalog"))
+local Looks = require(shared:WaitForChild("Looks"))
 
 local Fittings = require(script.Parent.Fittings)
 local Kit = require(script.Parent.Kit)
@@ -127,7 +132,7 @@ function Features.fireplace(parent: Instance, frame: CFrame, reach: number)
 	)
 end
 
--- The house animals on plinths in front of a curtain.
+-- Every character the shop sells, on plinths in front of a curtain.
 function Features.animalsOnShow(parent: Instance, frame: CFrame)
 	local velvet = Enum.Material.Fabric
 	for i = 1, 24 do
@@ -139,50 +144,56 @@ function Features.animalsOnShow(parent: Instance, frame: CFrame)
 	Kit.block(parent, "CurtainPelmet", Vector3.new(24, 1.3, 0.9), Kit.place(frame, 0, 13, 0.45), Kit.WOOD_DARK, WOOD)
 	Kit.block(parent, "CurtainRail", Vector3.new(24, 0.16, 0.16), Kit.place(frame, 0, 12.3, 0.95), Kit.BRASS, METAL)
 
+	-- one plinth for every character the shop sells: the back row stands taller
 	local template = ServerStorage:FindFirstChild("ThreesTableTemplate")
 	local centre = template and template:FindFirstChild("Origin")
-	for i = 1, 4 do
-		local stand = Kit.place(frame, (i - 2.5) * 5.2, 0, 4)
-		Kit.post(parent, "Plinth", 3.8, 1.1, stand * CFrame.new(0, 0.55, 0), Kit.WOOD_DARK, WOOD, true)
-		Kit.post(parent, "PlinthTop", 4.1, 0.18, stand * CFrame.new(0, 1.19, 0), Kit.BRASS, METAL)
-		local lamp = Kit.block(
-			parent,
-			"Spotlight",
-			Vector3.new(0.7, 0.5, 0.7),
-			stand * CFrame.new(0, Kit.HEIGHT - 0.5, 1.5),
-			Kit.IRON,
-			METAL
-		)
-		local spot = Instance.new("SpotLight")
-		spot.Face = Enum.NormalId.Bottom
-		spot.Angle = 50
-		spot.Range = 16
-		spot.Brightness = 1.6
-		spot.Color = Kit.GLOW
-		spot.Shadows = false
-		spot.Parent = lamp
-
-		local animal = template and template:FindFirstChild("Bot" .. i)
+	local characters = Catalog.ofKind(Catalog.CHARACTER)
+	local perRow = math.ceil(#characters / 2)
+	for index, item in ipairs(characters) do
+		local back = index > perRow
+		local column = if back then index - perRow else index
+		local inRow = if back then #characters - perRow else perRow
+		-- the rows are staggered, so everyone in the back row looks out between two in the front
+		local x = (column - (inRow + 1) / 2) * 4.5 + (if back then 1.125 else -1.125)
+		local height = if back then 4.3 else 1.1
+		local stand = Kit.place(frame, x, 0, if back then 3 else 7.4)
+		Kit.post(parent, "Plinth", 3.6, height, stand * CFrame.new(0, height / 2, 0), Kit.WOOD_DARK, WOOD, true)
+		Kit.post(parent, "PlinthTop", 3.9, 0.18, stand * CFrame.new(0, height + 0.09, 0), Kit.BRASS, METAL)
+		local animal = template and item.bot and template:FindFirstChild("Bot" .. item.bot)
 		if animal and animal:IsA("Model") and centre and centre:IsA("BasePart") then
 			-- keep the way it faces its table, turned to face the room instead
 			local pivot = animal:GetPivot()
 			local toTable = Vector3.new(centre.Position.X, pivot.Position.Y, centre.Position.Z)
 			local facing = CFrame.lookAt(pivot.Position, toTable):ToObjectSpace(pivot)
 			local copy = animal:Clone()
-			copy.Name = "Animal" .. i
-			copy:PivotTo(stand * CFrame.new(0, 1.28, 0) * facing.Rotation)
+			copy.Name = "Character_" .. item.id
+			Looks.tint(copy, item.tint)
+			copy:PivotTo(stand * CFrame.new(0, height + 0.18, 0) * facing.Rotation)
 			copy.Parent = parent
-			local plate = Kit.block(
-				parent,
-				"NamePlate",
-				Vector3.new(2.4, 0.6, 0.12),
-				stand * CFrame.new(0, 0.6, -1.92),
-				Kit.BRASS,
-				METAL
-			)
-			local name = animal:GetAttribute("DisplayName")
-			Kit.paint(plate, if typeof(name) == "string" then name else "", Color3.fromRGB(40, 28, 16), 0.8)
+			local plateAt = stand * CFrame.new(0, height - 0.5, -1.82)
+			local plate = Kit.block(parent, "NamePlate", Vector3.new(2.4, 0.6, 0.12), plateAt, Kit.BRASS, METAL)
+			Kit.paint(plate, item.name, Color3.fromRGB(40, 28, 16), 0.8)
 		end
+	end
+	-- a row of spotlights over them
+	for i = 1, perRow do
+		local x = (i - (perRow + 1) / 2) * 4.5
+		local lamp = Kit.block(
+			parent,
+			"Spotlight",
+			Vector3.new(0.7, 0.5, 0.7),
+			Kit.place(frame, x, Kit.HEIGHT - 0.5, 6.5),
+			Kit.IRON,
+			METAL
+		)
+		local spot = Instance.new("SpotLight")
+		spot.Face = Enum.NormalId.Bottom
+		spot.Angle = 60
+		spot.Range = 18
+		spot.Brightness = 1.6
+		spot.Color = Kit.GLOW
+		spot.Shadows = false
+		spot.Parent = lamp
 	end
 end
 

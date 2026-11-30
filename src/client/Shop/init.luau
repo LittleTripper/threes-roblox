@@ -114,7 +114,7 @@ local function showCards()
 				title = item.name,
 				tag = tag,
 				tagColor = color,
-				swatch = SWATCH[item.id] or ShopGui.GOLD,
+				swatch = SWATCH[item.id] or (item.tint and item.tint.fur) or ShopGui.GOLD,
 			})
 		end
 	end

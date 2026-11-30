@@ -5,7 +5,7 @@
 	A boutique you walk into. The characters you can play as stand on plinths in
 	front of a curtain at the back; in the middle is a small round stage where
 	the shop shows you (the client stands a copy of your avatar there to try
-	things on). The client finds these by name: Stage, Animal1..Animal4.
+	things on). The client finds these by name: Stage, Character_<item id>.
 ]]
 
 local Features = require(script.Parent.Features)

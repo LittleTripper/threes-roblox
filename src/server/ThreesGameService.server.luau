@@ -155,6 +155,7 @@ local function dressSeat(T: GameTable, p: number, seat: SeatRecord)
 		if source and source:IsA("Model") then
 			local skin = source:Clone()
 			skin.Name = "Bot" .. p
+			Looks.tint(skin, if item then item.tint else nil)
 			skin:PivotTo(seat.bot:GetPivot())
 			skin.Parent = T.model
 			seat.skin = skin
