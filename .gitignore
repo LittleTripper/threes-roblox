@@ -6,3 +6,4 @@ sourcemap.json
 .vscode/
 # Blender backups
 *.blend1
+globalTypes.d.luau
