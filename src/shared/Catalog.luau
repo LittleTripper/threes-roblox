@@ -97,6 +97,8 @@ Catalog.ITEMS = {
 	{ id = "lucky", kind = "aura", name = "Lucky", price = 220 },
 	{ id = "midnight", kind = "aura", name = "Midnight", price = 280 },
 	{ id = "royal", kind = "aura", name = "Royal", price = 400 },
+	{ id = "fullhouse", kind = "aura", name = "Full House", price = 650 },
+	{ id = "highroller", kind = "aura", name = "High Roller", price = 900 },
 	-- hats (built by Looks)
 	{ id = "party", kind = "hat", name = "Party Hat", price = 80 },
 	{ id = "tophat", kind = "hat", name = "Top Hat", price = 160 },
