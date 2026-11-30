@@ -37,7 +37,7 @@ local function shell(parent: Instance)
 		"Floor",
 		Vector3.new(DEPTH + 4, 1, HALF_WIDTH * 2 + 4),
 		Vector3.new(midX, Kit.FLOOR_Y - 0.5, 0),
-		Color3.fromRGB(84, 74, 68),
+		Color3.fromRGB(66, 64, 66),
 		nil,
 		true
 	)

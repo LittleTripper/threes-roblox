@@ -16,8 +16,8 @@ local Kit = {
 	FLOOR_Y = 0.3,
 	WAINSCOT = 4.6, -- height of the wood panelling
 
-	WOOD = Color3.fromRGB(64, 40, 28),
-	WOOD_DARK = Color3.fromRGB(44, 28, 20),
+	WOOD = Color3.fromRGB(46, 34, 30),
+	WOOD_DARK = Color3.fromRGB(32, 25, 23),
 	PAPER = Color3.fromRGB(122, 106, 90), -- wallpaper
 	PLASTER = Color3.fromRGB(58, 50, 44),
 	BRASS = Color3.fromRGB(184, 146, 74),
