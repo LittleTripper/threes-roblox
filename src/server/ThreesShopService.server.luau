@@ -45,7 +45,7 @@ PlayerData.onChanged(function(player: Player, profile: Profile, note: ProfileNot
 	dress(player)
 end)
 
--- Wardrobe(kind, a, b):  "buy", itemId  |  "wear", itemKind, itemId or nil  |  "sync"
+-- Wardrobe(kind, a, b):  "buy", itemId  |  "wear", itemKind, itemId or nil  |  "daily"  |  "sync"
 WardrobeRemote.OnServerEvent:Connect(function(player: Player, request: unknown, a: unknown, b: unknown)
 	local now = os.clock()
 	if now - (lastRequest[player] or 0) < MIN_REQUEST_GAP then
@@ -58,6 +58,8 @@ WardrobeRemote.OnServerEvent:Connect(function(player: Player, request: unknown, 
 		refused = PlayerData.buy(player, a)
 	elseif request == "wear" and typeof(a) == "string" and (b == nil or typeof(b) == "string") then
 		refused = PlayerData.wear(player, a, b :: string?)
+	elseif request == "daily" then
+		refused = PlayerData.claimDaily(player)
 	elseif request == "sync" then
 		local profile = PlayerData.get(player)
 		if profile then
@@ -101,6 +103,7 @@ local function welcome(player: Player)
 end
 
 PlayerData.start()
+PlayerData.dailyWithoutSaving = RunService:IsStudio() -- so the daily reward can be tried in Studio
 
 Players.PlayerAdded:Connect(welcome)
 for _, player in ipairs(Players:GetPlayers()) do

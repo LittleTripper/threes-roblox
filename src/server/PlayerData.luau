@@ -58,13 +58,16 @@ local PlayerData = {}
 -- Timings, here so the tests can shorten them.
 PlayerData.RETRY_SECONDS = RETRY_SECONDS
 PlayerData.RELOAD_SECONDS = RELOAD_SECONDS
+-- A stand-in profile cannot claim the daily reward (it could be claimed again once the
+-- real one loads). Studio has no storage at all, so the shop service turns this on there.
+PlayerData.dailyWithoutSaving = false
 
 local sessions: { [Player]: Session } = {}
 local listeners: { (Player, Profile, ProfileNote?) -> () } = {}
 local store: Store? = nil
 
 local function fresh(): Profile
-	return { chips = Catalog.STARTING_CHIPS, owned = {}, wearing = {}, receipts = {} }
+	return { chips = Catalog.STARTING_CHIPS, owned = {}, wearing = {}, receipts = {}, daily = { day = 0, streak = 0 } }
 end
 
 -- Makes a profile out of whatever was stored, dropping anything that is not as expected.
@@ -97,6 +100,15 @@ local function clean(stored: unknown): Profile
 			if typeof(receipt) == "string" then
 				table.insert(profile.receipts, receipt)
 			end
+		end
+	end
+	if typeof(data.daily) == "table" then
+		local daily = data.daily :: { [string]: unknown }
+		if typeof(daily.day) == "number" and typeof(daily.streak) == "number" then
+			profile.daily = {
+				day = math.max(0, math.floor(daily.day)),
+				streak = math.clamp(math.floor(daily.streak), 0, #Catalog.DAILY_CHIPS),
+			}
 		end
 	end
 	return profile
@@ -152,8 +164,8 @@ local function adopt(session: Session, stored: unknown)
 		real.wearing[kind] = id
 	end
 	-- the same table stays in use, so nobody is left holding the stand-in
-	playing.chips, playing.owned, playing.wearing, playing.receipts =
-		real.chips, real.owned, real.wearing, real.receipts
+	playing.chips, playing.owned, playing.wearing, playing.receipts, playing.daily =
+		real.chips, real.owned, real.wearing, real.receipts, real.daily
 	session.version = storedVersion(stored)
 	session.saveable = true
 end
@@ -244,6 +256,7 @@ function PlayerData.save(player: Player): boolean
 		owned = copy(profile.owned),
 		wearing = copy(profile.wearing),
 		receipts = copy(profile.receipts),
+		daily = copy(profile.daily),
 	}
 	local overtaken = false
 	local ok, problem = pcall(function()
@@ -278,6 +291,30 @@ function PlayerData.addChips(player: Player, amount: number, note: ProfileNote?)
 		session.profile.chips += amount
 		tell(player, session, note)
 	end
+end
+
+-- Today, as a day number. A field so the tests can move the calendar.
+function PlayerData.today(): number
+	return Catalog.dayOf(os.time())
+end
+
+-- Pays today's daily reward. Returns nil on success, or why not: "claimed" (already had
+-- today's) or "later" (the profile has not loaded, so it could not be recorded).
+function PlayerData.claimDaily(player: Player): string?
+	local session = sessions[player]
+	if not session or not (session.saveable or PlayerData.dailyWithoutSaving) then
+		return "later"
+	end
+	local profile = session.profile
+	local today = PlayerData.today()
+	local streak, chips = Catalog.dailyOffer(profile.daily, today)
+	if not streak or not chips then
+		return "claimed"
+	end
+	profile.daily = { day = today, streak = streak }
+	profile.chips += chips
+	tell(player, session, { earned = chips, daily = true })
+	return nil
 end
 
 -- Buys an item with chips. Returns nil on success, or why not.

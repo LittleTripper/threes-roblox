@@ -167,6 +167,7 @@ return function(): Report
 			owned = owned,
 			wearing = { [Catalog.HAT] = hat, [Catalog.AURA] = "royal", nonsense = "x" },
 			receipts = receipts,
+			daily = { day = "yesterday", streak = 99 },
 		}
 		local data, player = freshData(store), pretendPlayer()
 		data.load(player)
@@ -176,6 +177,7 @@ return function(): Report
 		expect(profile.wearing[Catalog.HAT] == hat, "owned hat stays on")
 		expect(profile.wearing[Catalog.AURA] == nil, "an aura that is not owned comes off")
 		expect(#profile.receipts == 2, "only text receipts")
+		expect(profile.daily.day == 0 and profile.daily.streak == 0, "a broken daily record starts over")
 
 		store.data[KEY] = "not a table"
 		local again = freshData(store)
@@ -354,6 +356,69 @@ return function(): Report
 		local receipts = data.get(player).receipts
 		expect(#receipts == 40, "forty kept")
 		expect(receipts[1] == "r6" and receipts[40] == "r45", "the oldest dropped")
+	end)
+
+	------------------------------------------------------------------
+	-- the daily reward
+	------------------------------------------------------------------
+
+	test("the daily reward pays once a day and grows with the streak", function()
+		local store = pretendStore()
+		local data, player = freshData(store), pretendPlayer()
+		local day = 20000
+		data.today = function(): number
+			return day
+		end
+		data.load(player)
+		local pay = Catalog.DAILY_CHIPS
+		expect(data.claimDaily(player) == nil, "day 1 claimed")
+		expect(data.get(player).chips == START + pay[1], "day 1 pays the first amount")
+		expect(data.claimDaily(player) == "claimed", "not twice in a day")
+		expect(data.get(player).chips == START + pay[1], "and nothing more is paid")
+		day += 1
+		expect(data.claimDaily(player) == nil, "day 2 claimed")
+		expect(data.get(player).chips == START + pay[1] + pay[2], "day 2 pays the second amount")
+		expect(data.get(player).daily.streak == 2, "streak is 2")
+		day += 2 -- a day missed
+		expect(data.claimDaily(player) == nil, "claimed after a gap")
+		expect(data.get(player).daily.streak == 1, "the streak starts over")
+		expect(data.get(player).chips == START + pay[1] * 2 + pay[2], "and pays the first amount again")
+	end)
+
+	test("a seven-day streak goes round again, and is remembered between visits", function()
+		local store = pretendStore()
+		local first, player = freshData(store), pretendPlayer()
+		local day = 20000
+		first.today = function(): number
+			return day
+		end
+		first.load(player)
+		local total = START
+		for i = 1, 8 do
+			expect(first.claimDaily(player) == nil, "claimed day " .. i)
+			total += Catalog.DAILY_CHIPS[(i - 1) % #Catalog.DAILY_CHIPS + 1]
+			day += 1
+		end
+		expect(first.get(player).chips == total, "eight days paid 1 to 7 and then 1 again")
+		expect(first.get(player).daily.streak == 1, "day 8 is day 1 of a new week")
+		first.release(player)
+
+		local second = freshData(store)
+		second.today = function(): number
+			return day - 1 -- still the last day claimed
+		end
+		second.load(player)
+		expect(second.claimDaily(player) == "claimed", "today's claim is remembered on the next visit")
+	end)
+
+	test("a stand-in profile cannot claim the daily reward", function()
+		local store = pretendStore()
+		store.getsToFail = 1000
+		local data, player = freshData(store), pretendPlayer()
+		data.load(player)
+		expect(data.claimDaily(player) == "later", "refused until the real profile loads")
+		expect(data.get(player).chips == START, "no chips")
+		data.release(player)
 	end)
 
 	------------------------------------------------------------------

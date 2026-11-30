@@ -191,7 +191,12 @@ export type Profile = {
 	owned: { [string]: boolean }, -- by item id
 	wearing: { [ItemKind]: string }, -- item id per kind; nothing for a kind means your own look
 	receipts: { string }, -- the last Robux purchases already paid out
+	daily: DailyRecord,
 }
+
+-- The daily reward: `day` is the last day claimed (days since 1970, UTC; 0 for never)
+-- and `streak` how many days in a row that made, counted 1 to 7 and round again.
+export type DailyRecord = { day: number, streak: number }
 
 -- Server -> client, on the Profile remote: Profile(profile, note)
 -- `note` says what just happened, when something did.
@@ -200,6 +205,7 @@ export type ProfileNote = {
 	won: boolean?, -- for winning (otherwise for playing),
 	bought: boolean?, -- or for Robux
 	refused: string?, -- why a wardrobe request was turned down
+	daily: boolean?, -- the chips were today's daily reward
 }
 
 return nil

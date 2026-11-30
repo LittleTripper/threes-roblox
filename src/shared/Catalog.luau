@@ -108,6 +108,26 @@ Catalog.ITEMS = {
 	{ id = "goldrain", kind = "win", name = "Gold Rain", price = 500 },
 } :: { Item }
 
+-- Chips for coming back: day 1 to day 7 of a streak, then round again. Miss a day and
+-- the streak starts over at day 1.
+Catalog.DAILY_CHIPS = { 20, 30, 40, 50, 60, 80, 150 }
+Catalog.DAY_SECONDS = 86400 -- a "day" is a UTC day, the same for every player
+
+-- Which day it is, given the time in seconds since 1970.
+function Catalog.dayOf(seconds: number): number
+	return math.floor(seconds / Catalog.DAY_SECONDS)
+end
+
+-- What claiming on `today` would do to this record: the streak day it would be (1 to 7)
+-- and the chips it pays; or nil if today has been claimed already.
+function Catalog.dailyOffer(record: Types.DailyRecord, today: number): (number?, number?)
+	if record.day >= today then
+		return nil, nil
+	end
+	local streak = if record.day == today - 1 then record.streak % #Catalog.DAILY_CHIPS + 1 else 1
+	return streak, Catalog.DAILY_CHIPS[streak]
+end
+
 Catalog.CHIP_PACKS = {
 	{ product = 3737762016, chips = 500, name = "Handful", robux = 49 },
 	{ product = 3737762056, chips = 1500, name = "Stack", robux = 129 },

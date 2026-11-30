@@ -40,6 +40,8 @@ local ProfileRemote = remotes:WaitForChild("Profile") :: RemoteEvent
 
 local CUT_SECONDS = 0.22 -- the screen is black this long either side of the camera's jump
 local DENY_THEN_CHIPS_SECONDS = 0.45 -- after the "no" shake, the chips tab opens
+local ARRIVAL_WAIT_SECONDS = 20 -- how long to wait for the intro and the profile before giving up
+local OFFER_AFTER_ARRIVAL_SECONDS = 1.2 -- a moment to see the square before the daily reward appears
 local CHIPS_TAB = "chips"
 local TABS = {
 	{ key = Catalog.CHARACTER, text = "CHARACTERS" },
@@ -80,18 +82,21 @@ local Shop = {}
 local player = Players.LocalPlayer
 
 -- What the screen shows. The screen reads these; only this module writes them.
-local profile = source({ chips = 0, owned = {}, wearing = {}, receipts = {} } :: Profile)
+local profile =
+	source({ chips = 0, owned = {}, wearing = {}, receipts = {}, daily = { day = 0, streak = 0 } } :: Profile)
 local isOpen = source(false)
 local tab = source(Catalog.CHARACTER :: string)
 local selected = source(nil :: string?) -- an item id, or a chip pack's product id as a string
 local atTable = source(player:GetAttribute("AtTable") == true)
 local covered = source(false) -- black over everything, for the camera's jump
 local rulesOpen = source(false)
+local rewardsOpen = source(false)
 local deal = source(0) -- changes when the row of cards is dealt out again
 local denied = source(0) -- changes when something was not allowed
 local bought = source(nil :: string?) -- "<item id>#<serial>" for the thing just bought
 local earned = source(nil :: Purse.Earned?)
 local serial = 0
+local gotProfile = false -- the server has sent this player's profile at least once
 
 local function setControls(enabled: boolean)
 	GuiService.TouchControlsEnabled = enabled
@@ -180,6 +185,12 @@ local function focus(): ShopScreen.Focus
 	return { name = item.name, detail = ("%d more chips needed"):format(short), action = "GET CHIPS", strong = false }
 end
 
+-- Is today's daily reward still to be claimed?
+local function dailyWaiting(): boolean
+	local streak = Catalog.dailyOffer(profile().daily, Catalog.dayOf(workspace:GetServerTimeNow()))
+	return streak ~= nil
+end
+
 local function deny()
 	denied(denied() + 1)
 	Sfx.play("deny")
@@ -254,6 +265,7 @@ function Shop.open()
 	end
 	busy = true
 	rulesOpen(false)
+	rewardsOpen(false)
 	setControls(false)
 	Sfx.play("whoosh")
 	cut(function()
@@ -286,6 +298,7 @@ Showroom.onCharacterTapped = pick
 ProfileRemote.OnClientEvent:Connect(function(newProfile: Profile, note: ProfileNote?)
 	local old = profile()
 	profile(newProfile)
+	gotProfile = true
 	serial += 1
 	for id in newProfile.owned do
 		if not old.owned[id] and Catalog.item(id) and isOpen() then
@@ -308,6 +321,7 @@ player:GetAttributeChangedSignal("AtTable"):Connect(function()
 	atTable(player:GetAttribute("AtTable") == true)
 	if atTable() then
 		rulesOpen(false)
+		rewardsOpen(false)
 	end
 end)
 
@@ -333,6 +347,19 @@ local function watchStage()
 	end
 end
 
+-- Once per visit, when the square has appeared and your profile has arrived: if today's
+-- reward is waiting, show it.
+local function offerDaily()
+	local waited = 0
+	while not (player:GetAttribute("IntroDone") and gotProfile) and waited < ARRIVAL_WAIT_SECONDS do
+		waited += task.wait(0.25)
+	end
+	task.wait(OFFER_AFTER_ARRIVAL_SECONDS)
+	if gotProfile and dailyWaiting() and not atTable() and not isOpen() and not rulesOpen() then
+		rewardsOpen(true)
+	end
+end
+
 function Shop.start()
 	Vide.mount(function()
 		return ShopScreen({
@@ -348,6 +375,11 @@ function Shop.start()
 			atTable = atTable,
 			covered = covered,
 			rulesOpen = rulesOpen,
+			rewardsOpen = rewardsOpen,
+			daily = function(): Types.DailyRecord
+				return profile().daily
+			end,
+			dailyWaiting = dailyWaiting,
 			deal = deal,
 			denied = denied,
 			bought = bought,
@@ -367,12 +399,21 @@ function Shop.start()
 			onCard = pick,
 			onAction = act,
 			onRules = function(open: boolean)
+				rewardsOpen(false)
 				rulesOpen(open)
+			end,
+			onRewards = function(open: boolean)
+				rulesOpen(false)
+				rewardsOpen(open)
+			end,
+			onClaim = function()
+				WardrobeRemote:FireServer("daily")
 			end,
 		})
 	end, player:WaitForChild("PlayerGui"))
 	task.spawn(watchStage)
 	WardrobeRemote:FireServer("sync")
+	task.spawn(offerDaily)
 end
 
 return Shop

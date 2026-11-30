@@ -2,8 +2,8 @@
 --[[
 	ShopScreen — everything the shop and the corner menu draw.
 
-	Always there (away from a card table): your chips, and two buttons under them,
-	SHOP and RULES. While the shop is open: a panel that springs up from the bottom
+	Always there (away from a card table): your chips, and three buttons under them:
+	SHOP, DAILY (gold while today's reward is waiting) and RULES. While the shop is open: a panel that springs up from the bottom
 	with tabs, a row of item cards and one big button that says what tapping it will
 	do; the name of what you are looking at above it; and a close button.
 
@@ -18,6 +18,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Types = require(ReplicatedStorage:WaitForChild("Threes"):WaitForChild("Types"))
 local packages = ReplicatedStorage:WaitForChild("Packages")
 local Ripple = require(packages:WaitForChild("Ripple"))
 local Vide = require(packages:WaitForChild("Vide"))
@@ -25,6 +26,7 @@ local Vide = require(packages:WaitForChild("Vide"))
 local Button = require(script.Parent.Parent.Ui.Button)
 local ItemCard = require(script.Parent.ItemCard)
 local Purse = require(script.Parent.Purse)
+local RewardsCard = require(script.Parent.Parent.Menu.RewardsCard)
 local RulesCard = require(script.Parent.Parent.Menu.RulesCard)
 local Theme = require(script.Parent.Parent.Ui.Theme)
 local fit = require(script.Parent.Parent.Ui.fit)
@@ -53,6 +55,9 @@ export type Props = {
 	atTable: () -> boolean,
 	covered: () -> boolean,
 	rulesOpen: () -> boolean,
+	rewardsOpen: () -> boolean,
+	daily: () -> Types.DailyRecord,
+	dailyWaiting: () -> boolean, -- today's reward has not been claimed
 	deal: () -> number,
 	denied: () -> number,
 	bought: () -> string?,
@@ -63,6 +68,8 @@ export type Props = {
 	onCard: (id: string) -> (),
 	onAction: () -> (),
 	onRules: (open: boolean) -> (),
+	onRewards: (open: boolean) -> (),
+	onClaim: () -> (),
 }
 
 local function ShopScreen(props: Props): ScreenGui
@@ -84,10 +91,10 @@ local function ShopScreen(props: Props): ScreenGui
 		tabHidden[i] = value
 		tabSprings[i] = spring
 	end
-	-- SHOP and RULES under the purse
+	-- SHOP, DAILY and RULES under the purse
 	local menuHidden: { () -> number } = {}
 	local menuSprings: { Ripple.Spring<number> } = {}
-	for i = 1, 2 do
+	for i = 1, 3 do
 		local value, spring = Ripple.useSpring(1, Theme.spring.slide)
 		menuHidden[i] = value
 		menuSprings[i] = spring
@@ -162,7 +169,10 @@ local function ShopScreen(props: Props): ScreenGui
 		end
 	end)
 
-	local function menuButton(index: number, name: string, text: string, onTap: () -> ()): Frame
+	local function menuButton(index: number, name: string, text: string, onTap: () -> (), lit: (() -> boolean)?): Frame
+		local function isLit(): boolean
+			return if lit then lit() else false
+		end
 		return Button({
 			name = name,
 			position = UDim2.fromOffset(16 + (index - 1) * 98, 118),
@@ -170,8 +180,12 @@ local function ShopScreen(props: Props): ScreenGui
 			text = text,
 			textSize = 14,
 			radius = 14,
+			-- gold when it has something waiting for you
 			color = function(): Color3
-				return Theme.wineDeep
+				return if isLit() then Theme.gold else Theme.wineDeep
+			end,
+			textColor = function(): Color3
+				return if isLit() then Theme.inkOnGold else Theme.cream
 			end,
 			outline = function(): Color3?
 				return Theme.gold
@@ -253,7 +267,10 @@ local function ShopScreen(props: Props): ScreenGui
 				onTap = props.onOpen,
 			}),
 			menuButton(1, "Shop", "SHOP", props.onOpen),
-			menuButton(2, "RulesButton", "RULES", function()
+			menuButton(2, "DailyButton", "DAILY", function()
+				props.onRewards(true)
+			end, props.dailyWaiting),
+			menuButton(3, "RulesButton", "RULES", function()
 				props.onRules(true)
 			end),
 
@@ -406,6 +423,14 @@ local function ShopScreen(props: Props): ScreenGui
 				}),
 			}),
 
+			RewardsCard({
+				open = props.rewardsOpen,
+				daily = props.daily,
+				onClaim = props.onClaim,
+				onClose = function()
+					props.onRewards(false)
+				end,
+			}),
 			RulesCard({
 				open = props.rulesOpen,
 				onClose = function()
