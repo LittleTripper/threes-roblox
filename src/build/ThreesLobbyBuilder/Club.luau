@@ -70,8 +70,8 @@ local function shell(parent: Instance)
 	Kit.block(
 		parent,
 		"Ceiling",
-		Vector3.new(HALF_WIDTH * 2 + 4, 1, DEPTH + 4),
-		Vector3.new(0, Kit.FLOOR_Y + h + 0.5, midZ),
+		Vector3.new(HALF_WIDTH * 2 + 4, 1, DEPTH + 3.5), -- stops short of the brick front
+		Vector3.new(0, Kit.FLOOR_Y + h + 0.5, midZ - 0.25),
 		Kit.PLASTER,
 		Enum.Material.Plaster,
 		true
@@ -152,7 +152,9 @@ local function shell(parent: Instance)
 		"Runner",
 		Vector3.new(7, Kit.STEP, DEPTH - 18),
 		Vector3.new(0, Kit.FLOOR_Y + Kit.STEP / 2, midZ + 4),
-		Kit.WINE
+		Kit.WINE,
+		nil,
+		true
 	)
 	Kit.texture(runner, Enum.Material.Carpet, Kit.CARPET)
 end
@@ -224,7 +226,7 @@ local function face(parent: Instance)
 		Kit.block(
 			parent,
 			"DoorPost",
-			Vector3.new(0.8, DOOR_TOP, 2.2),
+			Vector3.new(0.8, DOOR_TOP, 2.6), -- proud of the wall on both sides
 			Kit.place(frame, sx * (DOOR_HALF - 0.4), DOOR_TOP / 2, -1),
 			Kit.WOOD_DARK,
 			WOOD
@@ -233,13 +235,20 @@ local function face(parent: Instance)
 	Kit.block(
 		parent,
 		"DoorHead",
-		Vector3.new(DOOR_HALF * 2, 0.8, 2.2),
-		Kit.place(frame, 0, DOOR_TOP + 0.4, -1),
+		Vector3.new(DOOR_HALF * 2, 0.8, 2.6),
+		Kit.place(frame, 0, DOOR_TOP, -1), -- half below the wall over the door, so their undersides differ
 		Kit.WOOD_DARK,
 		WOOD
 	)
-	local mat =
-		Kit.block(parent, "Doormat", Vector3.new(10, Kit.STEP * 2, 4), Kit.place(frame, 0, Kit.STEP, 2.4), Kit.WINE)
+	local mat = Kit.block(
+		parent,
+		"Doormat",
+		Vector3.new(10, Kit.STEP * 2, 4),
+		Kit.place(frame, 0, Kit.STEP, 2.4),
+		Kit.WINE,
+		nil,
+		true
+	)
 	Kit.texture(mat, Enum.Material.Carpet, Kit.CARPET)
 end
 
@@ -264,8 +273,8 @@ local function lowWall(parent: Instance, from: Vector3, to: Vector3)
 	Kit.block(
 		parent,
 		"LowWallCap",
-		Vector3.new(1.5, 0.3, length + 0.2),
-		frame * CFrame.new(0, Kit.FLOOR_Y + h + 0.15 - middle.Y, 0),
+		Vector3.new(1.5, 0.3 + Kit.STEP, length),
+		frame * CFrame.new(0, Kit.FLOOR_Y + h + (0.3 + Kit.STEP) / 2 - middle.Y, 0),
 		Kit.WOOD_DARK,
 		WOOD
 	)
@@ -282,13 +291,15 @@ local function bay(parent: Instance, index: number, spec: Bay)
 
 	-- along the aisle: low walls with a way in between two posts that carry the suit and its lamps
 	local aisleX = sx * AISLE
-	lowWall(model, Vector3.new(aisleX, 0, near - 0.5), Vector3.new(aisleX, 0, middle + OPENING / 2))
-	lowWall(model, Vector3.new(aisleX, 0, middle - OPENING / 2), Vector3.new(aisleX, 0, far + 0.5))
+	-- the walls stop at the faces of the posts
+	local post = 1.6
+	lowWall(model, Vector3.new(aisleX, 0, near - 0.5), Vector3.new(aisleX, 0, middle + OPENING / 2 + post / 2))
+	lowWall(model, Vector3.new(aisleX, 0, middle - OPENING / 2 - post / 2), Vector3.new(aisleX, 0, far + 0.5))
 	for _, dz in { -OPENING / 2, OPENING / 2 } do
 		Kit.block(
 			model,
 			"Post",
-			Vector3.new(1.3, Kit.HEIGHT, 1.3),
+			Vector3.new(post, Kit.HEIGHT, post), -- wider than the beam they hold up
 			Vector3.new(aisleX, Kit.FLOOR_Y + Kit.HEIGHT / 2, middle + dz),
 			Kit.WOOD,
 			WOOD,
@@ -305,11 +316,12 @@ local function bay(parent: Instance, index: number, spec: Bay)
 	)
 	local aisleSide = Kit.wall(Vector3.new(aisleX - sx * 0.55, 0, middle), Vector3.new(-sx, 0, 0))
 	Kit.block(model, "PlaqueBack", Vector3.new(3, 2.6, 0.2), Kit.place(aisleSide, 0, 13.2, 0.1), Kit.WOOD_DARK, WOOD)
+	-- the card stands on the front of its board only: the pair is seen from behind too
 	local plaque = Kit.block(
 		model,
 		"Plaque",
-		Vector3.new(2.5, 2.1, 0.2 + Kit.STEP),
-		Kit.place(aisleSide, 0, 13.2, (0.2 + Kit.STEP) / 2),
+		Vector3.new(2.5, 2.1, Kit.STEP),
+		Kit.place(aisleSide, 0, 13.2, 0.2 + Kit.STEP / 2),
 		Kit.CREAM
 	)
 	Kit.paint(plaque, spec.suit, spec.ink, 0.85)

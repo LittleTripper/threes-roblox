@@ -72,7 +72,7 @@ function Fittings.picture(
 	Kit.block(
 		parent,
 		"FrameGilt",
-		Vector3.new(w + 0.2, h + 0.2, step * 3),
+		Vector3.new(w + 0.3, h + 0.3, step * 3),
 		Kit.place(frame, x, y, step * 1.5),
 		Kit.BRASS,
 		METAL
@@ -141,9 +141,11 @@ function Fittings.rug(parent: Instance, at: Vector3, diameter: number, color: Co
 		diameter + 1,
 		step,
 		Vector3.new(at.X, y + step / 2, at.Z),
-		Kit.BRASS:Lerp(color, 0.45)
+		Kit.BRASS:Lerp(color, 0.45),
+		nil,
+		true
 	)
-	local pile = Kit.post(parent, "Rug", diameter, step * 2, Vector3.new(at.X, y + step, at.Z), color)
+	local pile = Kit.post(parent, "Rug", diameter, step * 2, Vector3.new(at.X, y + step, at.Z), color, nil, true)
 	Kit.texture(pile, Enum.Material.Carpet, Kit.CARPET)
 end
 
@@ -179,11 +181,11 @@ function Fittings.armchair(parent: Instance, at: CFrame, color: Color3)
 	local leather = Enum.Material.Leather
 	local dark = color:Lerp(Color3.new(0, 0, 0), 0.25)
 	Kit.block(parent, "ChairBase", Vector3.new(3.2, 1.1, 3), at * CFrame.new(0, 0.75, 0), dark, leather, true)
-	Kit.block(parent, "ChairCushion", Vector3.new(2.3, 0.5, 2.4), at * CFrame.new(0, 1.5, -0.2), color, leather, true)
+	Kit.block(parent, "ChairCushion", Vector3.new(2.1, 0.5, 2.4), at * CFrame.new(0, 1.5, -0.2), color, leather, true)
 	Kit.block(
 		parent,
 		"ChairBack",
-		Vector3.new(3.2, 3, 0.7),
+		Vector3.new(2.9, 3, 0.7),
 		at * CFrame.new(0, 2.6, 1.3) * CFrame.Angles(-0.12, 0, 0),
 		color,
 		leather,
@@ -232,7 +234,7 @@ function Fittings.bookcase(parent: Instance, frame: CFrame, x: number, width: nu
 	Kit.block(
 		parent,
 		"BookcaseBack",
-		Vector3.new(width, height, 0.7), -- deep enough to cover the panelling behind it
+		Vector3.new(width - 0.3, height, 0.7), -- deep enough to cover the panelling; its edges end inside the sides
 		Kit.place(frame, x, height / 2, 0.35),
 		Kit.WOOD_DARK,
 		WOOD

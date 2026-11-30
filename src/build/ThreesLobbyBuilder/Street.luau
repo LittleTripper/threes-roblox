@@ -206,19 +206,19 @@ function Street.front(parent: Instance, frame: CFrame, x: number, spec: Front, s
 	Kit.block(
 		model,
 		"Cornice",
-		Vector3.new(w + 0.6, 0.6, 1.2),
+		Vector3.new(w - Kit.STEP * 2, 0.6, 1.2), -- short of the neighbours, so no two cornices meet
 		Kit.place(frame, x, h - 0.1, 0.3),
 		spec.color:Lerp(Color3.new(1, 1, 1), 0.18)
 	)
 	for _, side in { -1, 1 } do
-		local corner = Kit.place(frame, x + side * (w / 2 - 0.3), h / 2, 0.08)
+		local corner = Kit.place(frame, x + side * (w / 2 - 0.3 - Kit.STEP * 2), h / 2, 0.08)
 		Kit.block(model, "Quoin", Vector3.new(0.6, h, 0.2), corner, spec.color:Lerp(Color3.new(0, 0, 0), 0.2), material)
 	end
 	-- a tiled roof sloping up and away from the square
 	local roofHeight = 3 + random:NextNumber() * 2.5
 	local roofColor = spec.roof or Color3.fromRGB(52, 40, 44)
-	local roofAt = Kit.place(frame, x, h + roofHeight / 2, -DEPTH / 2 + 0.6)
-	Kit.wedge(model, "Roof", Vector3.new(w + 0.8, roofHeight, DEPTH + 1.2), roofAt, roofColor, Enum.Material.Slate)
+	local roofAt = Kit.place(frame, x, h + roofHeight / 2, -DEPTH / 2 + 0.4)
+	Kit.wedge(model, "Roof", Vector3.new(w + 0.8, roofHeight, DEPTH + 1.6), roofAt, roofColor, Enum.Material.Slate)
 	if random:NextNumber() < 0.6 then
 		local chimneyAt = Kit.place(frame, x + (random:NextNumber() - 0.5) * w * 0.6, h + roofHeight, -DEPTH + 1.5)
 		Kit.block(
@@ -266,7 +266,7 @@ function Street.front(parent: Instance, frame: CFrame, x: number, spec: Front, s
 	)
 	Kit.ball(model, "DoorKnob", 0.3, Kit.place(frame, doorX - doorSide * 1.05, 3.1, Kit.STEP + 0.12), Kit.BRASS, METAL)
 	local footingOut = 0.35
-	for _, piece in { { x - w / 2 - 0.1, doorX - 1.8 }, { doorX + 1.8, x + w / 2 + 0.1 } } do
+	for _, piece in { { x - w / 2 + Kit.STEP, doorX - 1.8 }, { doorX + 1.8, x + w / 2 - Kit.STEP } } do
 		local from, to = piece[1], piece[2]
 		if to - from > 0.2 then
 			Kit.block(
@@ -303,7 +303,7 @@ function Street.front(parent: Instance, frame: CFrame, x: number, spec: Front, s
 		Street.sign(model, frame, x, 9.4, math.min(w - 3, 11), 1.5, spec.sign)
 	end
 	if spec.awning or random:NextNumber() < 0.5 then
-		Street.flowerBox(model, frame, shopX, 1.55, math.min(shopWidth, 7), random)
+		Street.flowerBox(model, frame, shopX, 1.3, math.min(shopWidth, 7), random)
 	end
 	-- upper floors
 	local columns = math.max(2, math.floor(w / 5.5))
@@ -348,7 +348,7 @@ function Street.tree(parent: Instance, at: Vector3, seed: number)
 	local random = Random.new(seed)
 	local model = Kit.group(parent, "Tree")
 	Kit.post(model, "Planter", 5.2, 1.3, at + Vector3.new(0, 0.65, 0), Kit.STONE, Enum.Material.Slate, true)
-	Kit.post(model, "PlanterSoil", 4.4, 0.2, at + Vector3.new(0, 1.3, 0), Color3.fromRGB(46, 34, 28))
+	Kit.post(model, "PlanterSoil", 4.4, 0.3, at + Vector3.new(0, 1.3, 0), Color3.fromRGB(46, 34, 28))
 	Kit.post(model, "Trunk", 0.9, 7, at + Vector3.new(0, 4.6, 0), Color3.fromRGB(62, 44, 34), WOOD, true)
 	local greens = { Color3.fromRGB(38, 84, 58), Color3.fromRGB(48, 100, 66), Color3.fromRGB(30, 70, 52) }
 	Kit.ball(model, "Leaves", 7.5, at + Vector3.new(0, 10.5, 0), greens[1])
@@ -363,7 +363,7 @@ end
 function Street.fountain(parent: Instance, at: Vector3): Model
 	local model = Kit.group(parent, "Fountain")
 	local stone = Enum.Material.Slate
-	Kit.post(model, "Step", 17, 0.5, at + Vector3.new(0, 0.25, 0), Kit.STONE_DARK, stone, true)
+	Kit.post(model, "Step", 17, 0.75, at + Vector3.new(0, 0.375, 0), Kit.STONE_DARK, stone, true)
 	Kit.post(model, "Basin", 14, 1.6, at + Vector3.new(0, 1.3, 0), Kit.STONE, stone, true)
 	-- the rim, as a ring of coping stones
 	local stones = 20
@@ -385,7 +385,7 @@ function Street.fountain(parent: Instance, at: Vector3): Model
 	-- two bowls on a stem
 	Kit.post(model, "Stem", 1.6, 4.2, at + Vector3.new(0, 4.2, 0), Kit.STONE, stone)
 	Kit.post(model, "Bowl", 6.4, 0.5, at + Vector3.new(0, 6.3, 0), Kit.STONE, stone)
-	local upperWater = Kit.post(model, "Water", 5.6, 0.16, at + Vector3.new(0, 6.6, 0), WATER, Enum.Material.Glass)
+	local upperWater = Kit.post(model, "Water", 5.6, 0.2, at + Vector3.new(0, 6.65, 0), WATER, Enum.Material.Glass)
 	upperWater.Transparency = 0.25
 	Kit.post(model, "Stem", 0.9, 2.6, at + Vector3.new(0, 7.8, 0), Kit.STONE, stone)
 	Kit.post(model, "Bowl", 3, 0.4, at + Vector3.new(0, 9.1, 0), Kit.STONE, stone)
@@ -439,13 +439,13 @@ function Street.rulesBoard(parent: Instance, frame: CFrame)
 			true
 		)
 	end
-	Kit.block(model, "Board", Vector3.new(11.6, 5.6, 0.3), Kit.place(frame, 0, 5.4, 0), Kit.WOOD, WOOD, true)
+	Kit.block(model, "Board", Vector3.new(10.7, 5.6, 0.3), Kit.place(frame, 0, 5.4, 0), Kit.WOOD, WOOD, true)
 	Kit.block(model, "BoardRoof", Vector3.new(12.6, 0.3, 1.6), Kit.place(frame, 0, 8.5, 0.3), Kit.WOOD_DARK, WOOD)
 	for i, rule in HOUSE_RULES do
 		local x = (2 - i) * 3.6 -- read left to right from in front: 2, 7, 10
-		local card = Kit.block(model, "RuleCard", Vector3.new(2.8, 3.6, 0.12), Kit.place(frame, x, 5.9, 0.2), Kit.CREAM)
+		local card = Kit.block(model, "RuleCard", Vector3.new(2.8, 3.6, 0.2), Kit.place(frame, x, 5.9, 0.25), Kit.CREAM)
 		Kit.paint(card, rule.rank, Color3.fromRGB(38, 34, 40), 0.7)
-		local tag = Kit.block(model, "RuleTag", Vector3.new(2.8, 0.8, 0.14), Kit.place(frame, x, 3.5, 0.2), rule.color)
+		local tag = Kit.block(model, "RuleTag", Vector3.new(2.8, 0.8, 0.2), Kit.place(frame, x, 3.5, 0.25), rule.color)
 		local word = Kit.paint(tag, rule.word, Color3.fromRGB(20, 18, 20), 0.78)
 		word.Font = Enum.Font.GothamBold
 		for _, label in { card, tag } do
@@ -479,11 +479,11 @@ function Street.gate(parent: Instance, frame: CFrame, width: number)
 		Kit.STONE_DARK,
 		stone
 	)
-	Street.sign(model, frame, 0, 12.6, width - 7.5, 1.5, "THREES SQUARE")
+	Street.sign(model, Kit.place(frame, 0, 0, -0.8), 0, 12.6, width - 7.5, 1.5, "THREES SQUARE") -- on the beam's face
 	-- iron bars: the square is closed for the night
 	local bars = math.floor((width - 6) / 1.1)
 	for i = 0, bars do
-		local x = -(width - 6) / 2 + i * (width - 6) / bars
+		local x = -(width - 6.6) / 2 + i * (width - 6.6) / bars -- clear of the piers
 		Kit.block(model, "GateBar", Vector3.new(0.2, 10, 0.2), Kit.place(frame, x, 5, -1.5), Kit.IRON, METAL)
 	end
 	Kit.block(model, "GateRail", Vector3.new(width - 6, 0.3, 0.3), Kit.place(frame, 0, 9.6, -1.5), Kit.IRON, METAL)

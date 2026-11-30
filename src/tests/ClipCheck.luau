@@ -214,16 +214,13 @@ return function(roots: { Instance }?): Report
 						local pair = nameA .. " ~ " .. nameB
 						local area = 4
 							* math.min(a.sideA.Magnitude * a.sideB.Magnitude, b.sideA.Magnitude * b.sideB.Magnitude)
-						table.insert(
-							list,
-							{
-								a = a.part:GetFullName(),
-								b = b.part:GetFullName(),
-								gap = b.depth - a.depth,
-								area = area,
-								at = at,
-							}
-						)
+						table.insert(list, {
+							a = a.part:GetFullName(),
+							b = b.part:GetFullName(),
+							gap = b.depth - a.depth,
+							area = area,
+							at = at,
+						})
 						local group = grouped[pair]
 						if not group then
 							group = { pair = pair, count = 0, area = 0, example = at }

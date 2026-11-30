@@ -70,7 +70,10 @@ local function ground(parent: Instance)
 	local paving = Color3.fromRGB(84, 78, 76)
 	local function slab(name: string, diameter: number, layers: number, color: Color3, material: Enum.Material)
 		local height = step * layers
-		Kit.post(parent, name, diameter, height, Vector3.new(0, Kit.FLOOR_Y + height / 2, 0), color, material)
+		-- solid, so feet stand on it and not in it
+		local part =
+			Kit.post(parent, name, diameter, height, Vector3.new(0, Kit.FLOOR_Y + height / 2, 0), color, material, true)
+		part.CastShadow = false
 	end
 	slab("PavingRing", 50, 2, Kit.STONE_DARK, Enum.Material.Slate)
 	slab("Paving", 46, 3, paving, Enum.Material.Pavement)
@@ -80,7 +83,7 @@ local function ground(parent: Instance)
 		{ size = Vector3.new(40, step, 12), at = Vector3.new(41, Kit.FLOOR_Y + step / 2, 0) },
 	}
 	for _, path in paths do
-		Kit.block(parent, "Path", path.size, path.at, paving, Enum.Material.Pavement)
+		Kit.block(parent, "Path", path.size, path.at, paving, Enum.Material.Pavement, true).CastShadow = false
 	end
 end
 

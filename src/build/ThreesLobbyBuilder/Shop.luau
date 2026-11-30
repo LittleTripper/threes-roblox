@@ -46,8 +46,8 @@ local function shell(parent: Instance)
 	Kit.block(
 		parent,
 		"Ceiling",
-		Vector3.new(DEPTH + 4, 1, HALF_WIDTH * 2 + 4),
-		Vector3.new(midX, Kit.FLOOR_Y + h + 0.5, 0),
+		Vector3.new(DEPTH + 3.5, 1, HALF_WIDTH * 2 + 4), -- stops short of the shop front
+		Vector3.new(midX + 0.25, Kit.FLOOR_Y + h + 0.5, 0),
 		Kit.PLASTER,
 		Enum.Material.Plaster,
 		true
@@ -90,12 +90,12 @@ local function shell(parent: Instance)
 		local sideWall = Kit.wall(Vector3.new(midX, 0, sz * HALF_WIDTH), Vector3.new(0, 0, -sz))
 		Fittings.wainscot(
 			parent,
-			Vector3.new(FRONT, 0, sz * HALF_WIDTH),
+			Vector3.new(FRONT + 0.3, 0, sz * HALF_WIDTH), -- its end is buried in the front wall
 			Vector3.new(FRONT + DEPTH, 0, sz * HALF_WIDTH),
 			Vector3.new(0, 0, -sz),
 			TEAL
 		)
-		Fittings.sconce(parent, sideWall, -14, 9)
+		Fittings.sconce(parent, sideWall, -7, 9) -- clear of the bookcase
 		Fittings.sconce(parent, sideWall, 14, 9)
 	end
 	papered(
@@ -127,24 +127,24 @@ local function face(parent: Instance)
 		)
 		Street.window(parent, frame, x, 5.4, width - 5, 6.4, true)
 		Street.window(parent, frame, x, 17, 3.4, 4.4, side < 0)
-		local awningAt = Kit.place(frame, x, 9.8, 1.5) * CFrame.Angles(math.rad(-24), 0, 0)
-		Kit.block(parent, "Awning", Vector3.new(width - 3, 0.25, 3.4), awningAt, Kit.CREAM, Enum.Material.Fabric)
-		for i = 1, 4 do
-			local stripeAt = Kit.place(frame, x - (width - 3) / 2 + (i - 0.5) * (width - 3) / 4, 9.82, 1.5)
+		-- strips side by side, never one cloth laid on another
+		local span, strips = width - 3, 9
+		for i = 1, strips do
+			local stripAt = Kit.place(frame, x - span / 2 + (i - 0.5) * span / strips, 9.8, 1.5)
 				* CFrame.Angles(math.rad(-24), 0, 0)
 			Kit.block(
 				parent,
-				"AwningStripe",
-				Vector3.new((width - 3) / 8, 0.27, 3.42),
-				stripeAt,
-				Kit.WINE,
+				"Awning",
+				Vector3.new(span / strips, 0.25, 3.4),
+				stripAt,
+				if i % 2 == 1 then Kit.CREAM else Kit.WINE,
 				Enum.Material.Fabric
 			)
 		end
 		Kit.block(
 			parent,
 			"DoorPost",
-			Vector3.new(0.8, DOOR_TOP, 2.2),
+			Vector3.new(0.8, DOOR_TOP, 2.6), -- proud of the wall on both sides
 			Kit.place(frame, side * (DOOR_HALF - 0.4), DOOR_TOP / 2, -1),
 			Kit.WOOD_DARK,
 			WOOD
@@ -161,8 +161,8 @@ local function face(parent: Instance)
 	Kit.block(
 		parent,
 		"DoorHead",
-		Vector3.new(DOOR_HALF * 2, 0.8, 2.2),
-		Kit.place(frame, 0, DOOR_TOP + 0.4, -1),
+		Vector3.new(DOOR_HALF * 2, 0.8, 2.6),
+		Kit.place(frame, 0, DOOR_TOP, -1), -- half below the wall over the door, so their undersides differ
 		Kit.WOOD_DARK,
 		WOOD
 	)
@@ -185,7 +185,7 @@ end
 local function stage(parent: Instance)
 	local at = Vector3.new(FRONT + 16, Kit.FLOOR_Y, 0)
 	local platform = Kit.post(parent, "Stage", 8, 0.6, at + Vector3.new(0, 0.3, 0), Kit.WOOD_DARK, WOOD, true)
-	Kit.post(parent, "StageRim", 8.4, 0.2, at + Vector3.new(0, 0.1, 0), Kit.BRASS, METAL)
+	Kit.post(parent, "StageRim", 8.4, Kit.STEP * 3, at + Vector3.new(0, Kit.STEP * 1.5, 0), Kit.BRASS, METAL, true) -- clear of the rug
 	local lamp = Kit.block(
 		parent,
 		"Spotlight",
