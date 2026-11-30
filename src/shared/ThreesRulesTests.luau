@@ -1,0 +1,399 @@
+--!nonstrict
+-- Tests for ThreesRules.  local report = require(this)(Rules, Bot, makeRng)
+return function(Rules, Bot, makeRng)
+	local report = { passed = 0, failed = 0, failures = {}, stats = {} }
+
+	local function test(name, fn)
+		local ok, err = pcall(fn)
+		if ok then
+			report.passed += 1
+		else
+			report.failed += 1
+			table.insert(report.failures, name .. ": " .. tostring(err))
+		end
+	end
+
+	local function expect(condition, message)
+		if not condition then
+			error(message or "expectation failed", 2)
+		end
+	end
+
+	local nextId = 0
+	local function cards(ranks)
+		local out = {}
+		for i, rank in ipairs(ranks or {}) do
+			if rank then
+				nextId += 1
+				out[i] = { id = nextId, rank = rank, suit = ((nextId - 1) % 4) + 1 }
+			else
+				out[i] = false -- an already-used down slot
+			end
+		end
+		return out
+	end
+
+	-- Build a mid-game position by hand. Ranks: 11 J, 12 Q, 13 K, 14 A.
+	local function position(spec)
+		nextId = 100
+		local state = Rules.newGame(#spec.players, makeRng(1), spec.config)
+		for p, def in ipairs(spec.players) do
+			local player = state.players[p]
+			player.hand = cards(def.hand)
+			player.ups = cards(def.ups)
+			player.downs = cards(def.downs)
+			for slot = #player.downs + 1, 3 do
+				player.downs[slot] = false
+			end
+			player.upsChosen = true
+		end
+		state.pile = cards(spec.pile)
+		state.draw = cards(spec.draw)
+		state.burned = {}
+		state.phase = "play"
+		state.turn = spec.turn or 1
+		return state
+	end
+
+	local function ids(list, ...)
+		local wanted = { ... }
+		local out = {}
+		local used = {}
+		for _, rank in ipairs(wanted) do
+			for _, card in ipairs(list) do
+				if card.rank == rank and not used[card.id] then
+					used[card.id] = true
+					table.insert(out, card.id)
+					break
+				end
+			end
+		end
+		expect(#out == #wanted, "test setup: card not found")
+		return out
+	end
+
+	local function hasEvent(events, eventType)
+		for _, event in ipairs(events) do
+			if event.type == eventType then
+				return event
+			end
+		end
+		return nil
+	end
+
+	local full = { hand = { 5, 9, 13 }, ups = { 14, 14, 2 }, downs = { 4, 4, 4 } }
+
+	test("deal gives 3 downs and 6 hand cards to 2-5 players", function()
+		for n = 2, 5 do
+			local state = Rules.newGame(n, makeRng(n))
+			for p = 1, n do
+				expect(#state.players[p].downs == 3, "downs")
+				expect(#state.players[p].hand == 6, "hand")
+			end
+			expect(#state.draw == 52 - 9 * n, "draw pile size")
+		end
+	end)
+
+	test("1 or 6 players is refused", function()
+		expect(not pcall(Rules.newGame, 1, makeRng(1)), "1 player")
+		expect(not pcall(Rules.newGame, 6, makeRng(1)), "6 players")
+	end)
+
+	test("choosing ups needs exactly 3 of your own cards", function()
+		local state = Rules.newGame(3, makeRng(7))
+		local hand = state.players[1].hand
+		expect(not Rules.chooseUps(state, 1, { hand[1].id, hand[2].id }), "two cards")
+		expect(not Rules.chooseUps(state, 1, { hand[1].id, hand[1].id, hand[2].id }), "duplicate")
+		expect(not Rules.chooseUps(state, 1, { hand[1].id, hand[2].id, state.players[2].hand[1].id }), "not yours")
+		expect(Rules.chooseUps(state, 1, { hand[1].id, hand[2].id, hand[3].id }), "valid")
+		expect(#state.players[1].hand == 3 and #state.players[1].ups == 3, "3 and 3")
+		expect(not Rules.chooseUps(state, 1, Rules.suggestUps(state, 1)), "twice")
+	end)
+
+	test("lowest card opens and must be led", function()
+		local state = Rules.newGame(4, makeRng(11))
+		local ok, events = Rules.beginPlay(state)
+		expect(ok, "beginPlay")
+		local opener = state.turn
+		local lowest = 99
+		for p = 1, 4 do
+			for _, card in ipairs(state.players[p].hand) do
+				if card.rank ~= 2 and card.rank ~= 10 then
+					lowest = math.min(lowest, card.rank)
+				end
+			end
+		end
+		expect(state.openingRank == lowest, "opening rank is the lowest non-special")
+		expect(hasEvent(events, "begin").player == opener, "begin event")
+		for _, card in ipairs(state.players[opener].hand) do
+			if card.rank ~= lowest then
+				local okPlay, why = Rules.play(state, opener, { card.id })
+				expect(not okPlay and why == "MustOpenWithLowest", "other cards refused")
+				break
+			end
+		end
+		expect(Rules.play(state, opener, ids(state.players[opener].hand, lowest)), "lowest accepted")
+		expect(state.openingRank == nil, "restriction lifted")
+	end)
+
+	test("must play equal or higher", function()
+		local state = position({ players = { full, full }, pile = { 9 } })
+		local hand = state.players[1].hand
+		local ok, why = Rules.play(state, 1, ids(hand, 5))
+		expect(not ok and why == "TooLow", "5 on 9 refused")
+		expect(Rules.play(state, 1, ids(hand, 9)), "9 on 9 allowed")
+		expect(state.turn == 2, "turn passes")
+	end)
+
+	test("out of turn and foreign cards are refused", function()
+		local state = position({ players = { full, full }, pile = { 3 } })
+		local ok, why = Rules.play(state, 2, ids(state.players[2].hand, 5))
+		expect(not ok and why == "NotYourTurn", "not your turn")
+		ok, why = Rules.play(state, 1, ids(state.players[2].hand, 5))
+		expect(not ok and why == "NotInHand", "not in hand")
+		ok, why = Rules.play(state, 1, ids(state.players[1].hand, 5, 9))
+		expect(not ok and why == "MustMatchRank", "mixed ranks")
+	end)
+
+	test("2 goes on anything and resets the pile", function()
+		local state = position({
+			players = { { hand = { 2, 5, 5 }, downs = { 4 } }, { hand = { 3, 8, 8 }, downs = { 4 } } },
+			pile = { 14 },
+		})
+		expect(Rules.play(state, 1, ids(state.players[1].hand, 2)), "2 on ace")
+		expect(Rules.play(state, 2, ids(state.players[2].hand, 3)), "3 on 2")
+	end)
+
+	test("7 forces 7 or lower; 2 and 10 still allowed", function()
+		local spec = {
+			players = { { hand = { 8, 6, 2, 10, 7 }, downs = { 4 } }, { hand = { 3, 8, 8 }, downs = { 4 } } },
+			pile = { 7 },
+		}
+		local state = position(spec)
+		local ok, why = Rules.play(state, 1, ids(state.players[1].hand, 8))
+		expect(not ok and why == "SevenNeedsLower", "8 on 7 refused")
+		expect(Rules.play(state, 1, ids(state.players[1].hand, 6)), "6 on 7")
+		state = position(spec)
+		expect(Rules.play(state, 1, ids(state.players[1].hand, 7)), "7 on 7")
+		state = position(spec)
+		expect(Rules.play(state, 1, ids(state.players[1].hand, 2)), "2 on 7")
+		expect(Rules.play(state, 2, ids(state.players[2].hand, 8)), "2 cancels the 7")
+		state = position(spec)
+		expect(Rules.play(state, 1, ids(state.players[1].hand, 10)), "10 on 7")
+	end)
+
+	test("7 cannot go on a higher card", function()
+		local state = position({ players = { { hand = { 7, 7, 7 }, downs = { 4 } }, full }, pile = { 9 } })
+		expect(not Rules.play(state, 1, ids(state.players[1].hand, 7)), "7 on 9 refused")
+	end)
+
+	test("10 clears the pile and the same player goes again", function()
+		local state = position({
+			players = { { hand = { 10, 5, 5 }, downs = { 4 } }, full },
+			pile = { 3, 9, 14 },
+			draw = { 6, 6 },
+		})
+		local ok, events = Rules.play(state, 1, ids(state.players[1].hand, 10))
+		expect(ok, "10 on ace")
+		expect(#state.pile == 0 and #state.burned == 4, "pile burned")
+		expect(hasEvent(events, "burn").reason == "ten", "burn event")
+		expect(state.turn == 1, "same player")
+		expect(#state.players[1].hand == 3, "drew back to 3")
+		expect(Rules.play(state, 1, ids(state.players[1].hand, 5, 5)), "plays again, anything")
+		expect(state.turn == 2, "then turn passes")
+	end)
+
+	test("four of a kind built across turns clears the pile", function()
+		local state = position({
+			players = { { hand = { 8, 8, 12 }, downs = { 4 } }, { hand = { 8, 3, 3 }, downs = { 4 } } },
+			pile = { 5, 8 },
+		})
+		expect(Rules.play(state, 1, ids(state.players[1].hand, 8, 8)), "two 8s")
+		expect(#state.pile == 4, "no burn yet")
+		local ok, events = Rules.play(state, 2, ids(state.players[2].hand, 8))
+		expect(ok and hasEvent(events, "burn").reason == "fourOfAKind", "fourth 8 burns")
+		expect(#state.pile == 0 and state.turn == 2, "player 2 goes again")
+	end)
+
+	test("four of a kind played at once clears the pile", function()
+		local state = position({ players = { { hand = { 6, 6, 6, 6, 9 }, downs = { 4 } }, full }, pile = { 4 } })
+		local ok, events = Rules.play(state, 1, ids(state.players[1].hand, 6, 6, 6, 6))
+		expect(ok and hasEvent(events, "burn"), "burn")
+		expect(state.turn == 1, "goes again")
+	end)
+
+	test("three of a kind does not clear", function()
+		local state = position({ players = { { hand = { 6, 6, 6, 9 }, downs = { 4 } }, full }, pile = { 4 } })
+		Rules.play(state, 1, ids(state.players[1].hand, 6, 6, 6))
+		expect(#state.pile == 4 and state.turn == 2, "no burn")
+	end)
+
+	test("picking up: pile joins hand; turn passes; allowed by choice", function()
+		local state = position({ players = { { hand = { 3, 4, 5 }, downs = { 4 } }, full }, pile = { 9, 13 } })
+		expect(Rules.canPickUp(state, 1), "stuck player can pick up")
+		local ok = Rules.pickUp(state, 1)
+		expect(ok and #state.players[1].hand == 5 and #state.pile == 0, "took the pile")
+		expect(state.turn == 2, "turn passes")
+		state = position({ players = { { hand = { 3, 4, 14 }, downs = { 4 } }, full }, pile = { 9, 13 } })
+		expect(Rules.pickUp(state, 1), "may pick up by choice even with a playable ace")
+		expect(#state.players[1].hand == 5 and state.turn == 2, "took the pile, turn passes")
+		state = position({ players = { { hand = { 3, 4, 14 }, downs = { 4 } }, full }, pile = {} })
+		expect(not Rules.pickUp(state, 1), "nothing to pick up from an empty pile")
+		state = position({ players = { { downs = { 4, 4, 4 } }, full }, pile = { 9 } })
+		expect(not Rules.pickUp(state, 1), "down-card stage must flip, not pick up")
+	end)
+
+	test("choice pick-up can be switched off as a house rule", function()
+		local state = position({
+			players = { { hand = { 3, 4, 14 }, downs = { 4 } }, full },
+			pile = { 9, 13 },
+			config = { voluntaryPickup = false },
+		})
+		local ok, why = Rules.pickUp(state, 1)
+		expect(not ok and why == "YouCanPlay", "refused when able to play")
+	end)
+
+	test("a 7 only restricts the very next card", function()
+		local state = position({
+			players = { { hand = { 6, 5, 5 }, downs = { 4 } }, { hand = { 13, 8, 8 }, downs = { 4 } } },
+			pile = { 7 },
+		})
+		expect(Rules.play(state, 1, ids(state.players[1].hand, 6)), "6 on 7")
+		expect(Rules.play(state, 2, ids(state.players[2].hand, 13)), "king on the 6: restriction is gone")
+	end)
+
+	test("draw back up to 3, never above", function()
+		local state = position({
+			players = { { hand = { 5, 5, 9 }, downs = { 4 } }, full },
+			pile = { 3 },
+			draw = { 11, 12, 13, 14 },
+		})
+		Rules.play(state, 1, ids(state.players[1].hand, 5, 5))
+		expect(#state.players[1].hand == 3 and #state.draw == 2, "drew two")
+		state = position({
+			players = { { hand = { 5, 6, 9, 9, 12 }, downs = { 4 } }, full },
+			pile = { 3 },
+			draw = { 11, 12 },
+		})
+		Rules.play(state, 1, ids(state.players[1].hand, 5))
+		expect(#state.players[1].hand == 4 and #state.draw == 2, "no draw above 3")
+	end)
+
+	test("ups become the hand when hand and draw pile are empty", function()
+		local state = position({
+			players = { { hand = { 9 }, ups = { 14, 13, 2 }, downs = { 4, 4, 4 } }, full },
+			pile = { 3 },
+		})
+		local ok, events = Rules.play(state, 1, ids(state.players[1].hand, 9))
+		expect(ok and hasEvent(events, "takeUps"), "takeUps event")
+		expect(#state.players[1].hand == 3 and #state.players[1].ups == 0, "ups in hand")
+	end)
+
+	test("ups stay on the table while the draw pile lasts", function()
+		local state = position({
+			players = { { hand = { 9 }, ups = { 14, 13, 2 }, downs = { 4, 4, 4 } }, full },
+			pile = { 3 },
+			draw = { 6 },
+		})
+		Rules.play(state, 1, ids(state.players[1].hand, 9))
+		expect(#state.players[1].ups == 3 and #state.players[1].hand == 1, "drew instead")
+	end)
+
+	test("down cards: cannot flip while holding cards", function()
+		local state = position({ players = { full, full }, pile = { 3 } })
+		local ok, why = Rules.flipDown(state, 1, 1)
+		expect(not ok and why == "PlayYourHandFirst", "refused")
+	end)
+
+	test("down cards: a legal flip is played", function()
+		local state = position({ players = { { downs = { 12, 4, 4 } }, full }, pile = { 9 } })
+		local ok, events = Rules.flipDown(state, 1, 1)
+		expect(ok and hasEvent(events, "play").from == "down", "played from down")
+		expect(Rules.topCard(state).rank == 12 and state.turn == 2, "on the pile")
+		expect(state.players[1].downs[1] == false, "slot emptied")
+		expect(not Rules.flipDown(state, 2, 1), "p2 still has a hand")
+	end)
+
+	test("down cards: an illegal flip picks up the pile plus the card", function()
+		local state = position({ players = { { downs = { 4, 12, 12 } }, full }, pile = { 9, 13 } })
+		local ok, events = Rules.flipDown(state, 1, 1)
+		expect(ok and hasEvent(events, "flipFail") and hasEvent(events, "pickup"), "events")
+		expect(#state.players[1].hand == 3 and #state.pile == 0 and state.turn == 2, "picked up 3 cards")
+		expect(Rules.stage(state, 1) == "hand", "must play hand before next down")
+	end)
+
+	test("last card wins at once, even a 10", function()
+		local state = position({ players = { { downs = { false, false, 10 } }, full }, pile = { 14 } })
+		local ok, events = Rules.flipDown(state, 1, 3)
+		expect(ok and hasEvent(events, "win").player == 1, "win event")
+		expect(state.phase == "over" and state.winner == 1, "game over")
+		expect(not Rules.play(state, 2, ids(state.players[2].hand, 5)), "no moves after the win")
+	end)
+
+	test("views hide other hands, all downs and the draw pile", function()
+		local state = Rules.newGame(3, makeRng(5))
+		Rules.beginPlay(state)
+		local view = Rules.viewFor(state, 2)
+		expect(view.players[2].hand ~= nil, "own hand present")
+		expect(view.players[1].hand == nil and view.players[3].hand == nil, "other hands hidden")
+		for p = 1, 3 do
+			for _, down in ipairs(view.players[p].downs) do
+				expect(type(down) == "boolean", "downs are only true/false")
+			end
+		end
+		expect(view.draw == nil and type(view.drawCount) == "number", "draw pile is only a count")
+		local redacted = Rules.redactEvent({ type = "draw", player = 1, cards = { { id = 1, rank = 5, suit = 1 } } }, 2)
+		expect(redacted.cards == nil and redacted.count == 1, "draw faces hidden from others")
+	end)
+
+	local games, totalTurns, maxTurns = 0, 0, 0
+	test("600 bot games finish with all 52 cards accounted for", function()
+		for n = 2, 5 do
+			for seed = 1, 150 do
+				local rng = makeRng(seed * 10 + n)
+				local state = Rules.newGame(n, rng)
+				expect(Rules.beginPlay(state), "beginPlay")
+				local turns = 0
+				while state.phase == "play" do
+					turns += 1
+					expect(turns < 20000, "game did not finish (seed " .. seed .. ", " .. n .. " players)")
+					local p = state.turn
+					local move = Bot.chooseMove(Rules, state, p, rng)
+					local ok, why = Bot.apply(Rules, state, p, move)
+					expect(ok, "bot made an illegal move: " .. tostring(why))
+
+					if turns % 25 == 0 or state.phase == "over" then
+						local seen, count = {}, 0
+						local function tally(list)
+							for _, card in ipairs(list) do
+								if card then
+									expect(not seen[card.id], "duplicate card")
+									seen[card.id] = true
+									count += 1
+								end
+							end
+						end
+						tally(state.draw)
+						tally(state.pile)
+						tally(state.burned)
+						for _, player in ipairs(state.players) do
+							tally(player.hand)
+							tally(player.ups)
+							tally(player.downs)
+						end
+						expect(count == 52, "card count is " .. count)
+					end
+				end
+				expect(state.winner ~= nil, "winner")
+				expect(Rules.stage(state, state.winner) == "done", "winner has no cards")
+				games += 1
+				totalTurns += turns
+				maxTurns = math.max(maxTurns, turns)
+			end
+			task.wait()
+		end
+	end)
+	report.stats = { games = games, averageTurns = games > 0 and totalTurns / games or 0, maxTurns = maxTurns }
+
+	return report
+end
