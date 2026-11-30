@@ -316,6 +316,24 @@ return function(): Report
 		expect(data.get(player).chips == START + 500, "paid once")
 	end)
 
+	test("chips from a purchase cannot be spent until it is stored", function()
+		local store = pretendStore()
+		local data, player = freshData(store), pretendPlayer()
+		data.load(player)
+		store.updateSeconds = 0.15
+		store.updatesToFail = 1
+		local granted: boolean? = nil
+		task.spawn(function()
+			granted = data.grantPurchase(player, "receipt-4", 5000)
+		end)
+		expect(data.buy(player, "duke") == "wait", "held while the purchase is being stored")
+		task.wait(0.3)
+		expect(granted == false, "the purchase could not be stored")
+		expect(data.get(player).chips == START, "chips are back where they were")
+		expect(data.get(player).owned.duke == nil, "nothing was bought with them")
+		expect(data.buy(player, hat) == nil, "buying works again afterwards")
+	end)
+
 	test("no purchase is paid on a stand-in profile", function()
 		local store = pretendStore()
 		store.getsToFail = 1000

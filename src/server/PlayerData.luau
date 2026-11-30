@@ -48,6 +48,7 @@ type Session = {
 	saveable: boolean, -- false while the real profile has not been loaded
 	dirty: boolean,
 	saving: boolean, -- a write is under way; the next one waits its turn
+	granting: boolean, -- a Robux purchase is being stored; its chips cannot be spent yet
 	version: number, -- counts this profile's saves, so an older copy never overwrites a newer one
 }
 
@@ -200,6 +201,7 @@ function PlayerData.load(player: Player)
 		saveable = ok,
 		dirty = false,
 		saving = false,
+		granting = false,
 		version = storedVersion(loaded),
 	}
 	sessions[player] = session
@@ -285,6 +287,8 @@ function PlayerData.buy(player: Player, id: string): string?
 	local profile = session.profile
 	if profile.owned[id] then
 		return "owned"
+	elseif session.granting then
+		return "wait" -- chips from a purchase that may yet be taken back must not be spent
 	elseif profile.chips < item.price then
 		return "chips"
 	end
@@ -331,7 +335,10 @@ function PlayerData.grantPurchase(player: Player, purchaseId: string, chips: num
 		table.remove(profile.receipts, 1)
 	end
 	session.dirty = true
-	if not PlayerData.save(player) then
+	session.granting = true
+	local stored = PlayerData.save(player)
+	session.granting = false
+	if not stored then
 		-- not stored: take it back and let Roblox retry, so chips are never paid twice or lost
 		profile.chips -= chips
 		table.remove(profile.receipts, table.find(profile.receipts, purchaseId) :: number)
