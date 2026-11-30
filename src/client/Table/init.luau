@@ -11,6 +11,8 @@
 		Scene        which table and seat, and where everything goes
 		CardFactory  what a card looks like
 		Hand         your own cards: layout, springs, taps
+		TableCards   the cards on the table that are not in your hand
+		Playback     one moment at a time: a play, a pick-up, a win
 		Motion       cards in flight
 		Animals      the house players
 		Effects      lightning, shockwaves, sound
@@ -24,8 +26,6 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local shared = ReplicatedStorage:WaitForChild("Threes")
-local Layout = require(shared:WaitForChild("TableLayout"))
-local Looks = require(shared:WaitForChild("Looks"))
 local Types = require(shared:WaitForChild("Types"))
 
 local Animals = require(script.Animals)
@@ -33,9 +33,11 @@ local CardFactory = require(script.CardFactory)
 local Effects = require(script.Effects)
 local Hand = require(script.Hand)
 local Motion = require(script.Motion)
+local Playback = require(script.Playback)
 local Plates = require(script.Plates)
 local Scene = require(script.Scene)
 local Seat = require(script.Seat)
+local TableCards = require(script.TableCards)
 
 type Card = Types.Card
 type View = Types.View
@@ -48,7 +50,6 @@ local WAITING_DECK_HEIGHT = 0.9 -- the deck stands tall in the middle while it w
 local WAITING_DECK_BOB = 0.35
 local BOB = TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 local OPPONENT_FAN_MAX = 12 -- most cards drawn in an opponent's fan, however many they hold
-local OPPONENT_CARD_THICKNESS = 0.03
 local TURN_LIGHT = 5.5
 local WAITING_LIGHT = 4.5
 local TAP_REACH = 60 -- studs a tap is traced into the scene
@@ -56,7 +57,6 @@ local ANTICIPATE_LIFT = 0.9 -- how far above the pile a committed card heads bef
 local SPREAD_PER_ROW = 8 -- looking through the pile: cards per row,
 local SPREAD_SECONDS = 2.6 -- and how long it stays fanned out
 local SPREAD = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local SETTLE = TweenInfo.new(0.2)
 
 local Table = {}
 
@@ -69,20 +69,6 @@ Table.onDeckTapped = nil :: (() -> ())?
 Table.onPileTapped = nil :: (() -> ())?
 Table.onMissTapped = nil :: (() -> ())? -- a tap that hit nothing
 
--- Every card on the table that is not in your hand.
-type TableCards = {
-	pile: { BasePart },
-	draw: BasePart?,
-	ups: { [number]: { [number]: BasePart } },
-	downs: { [number]: { [number]: BasePart } },
-	hands: { [number]: { BasePart } }, -- the fans the other seats hold
-}
-
-local function noCards(): TableCards
-	return { pile = {}, draw = nil, ups = {}, downs = {}, hands = {} }
-end
-
-local cards = noCards()
 local camera = workspace.CurrentCamera :: Camera
 
 ----------------------------------------------------------------------
@@ -94,63 +80,6 @@ local function folderNamed(name: string): Folder
 	folder.Name = name
 	folder.Parent = workspace
 	return folder
-end
-
-local function clearTable()
-	local folder = Scene.cardsFolder
-	if folder then
-		folder:ClearAllChildren()
-	end
-	cards = noCards()
-end
-
-local function place(part: BasePart, pose: CFrame): BasePart
-	part.CFrame = pose
-	part.Parent = Scene.cardsFolder
-	return part
-end
-
--- The draw stack: one block as tall as `height`, tappable.
-local function placeDeck(height: number, pose: CFrame): BasePart
-	local stack = CardFactory.new(nil)
-	stack.Size = Vector3.new(Layout.CARD_SIZE.X, height, Layout.CARD_SIZE.Z)
-	stack.CanQuery = true
-	stack:SetAttribute("Deck", true)
-	cards.draw = place(stack, pose)
-	return stack
-end
-
-local function placeOnPile(card: Card, pose: CFrame): BasePart
-	local part = CardFactory.new(card)
-	part.CanQuery = true
-	part:SetAttribute("Pile", true)
-	table.insert(cards.pile, part)
-	return place(part, pose)
-end
-
--- A card back the size opponents hold.
-local function fanCard(): BasePart
-	local part = CardFactory.new(nil)
-	CardFactory.resize(part, Scene.OPPONENT_CARD_SCALE, OPPONENT_CARD_THICKNESS)
-	return part
-end
-
--- Where a card leaves the deck from.
-local function deckTop(): CFrame
-	local draw = cards.draw
-	if draw then
-		return draw.CFrame + Vector3.new(0, draw.Size.Y / 2 + 0.5, 0)
-	end
-	return Scene.drawPose(1) + Vector3.new(0, 0.8, 0)
-end
-
-local function settlePile()
-	local total = #cards.pile
-	for i, part in ipairs(cards.pile) do
-		if i < total then
-			TweenService:Create(part, SETTLE, { CFrame = Scene.pilePose(i, total) }):Play()
-		end
-	end
 end
 
 ----------------------------------------------------------------------
@@ -167,7 +96,7 @@ function Table.leave()
 	end
 	Scene.entered = false
 	RunService:UnbindFromRenderStep(RENDER_STEP)
-	clearTable()
+	TableCards.clear()
 	local fx = Scene.fxFolder
 	if fx then
 		fx:ClearAllChildren()
@@ -211,8 +140,11 @@ end
 -- Before a game: an empty table, a deck waiting to be tapped, and who is sitting where.
 function Table.showWaiting(seats: { SeatInfo })
 	Hand.clear()
-	clearTable()
-	local stack = placeDeck(WAITING_DECK_HEIGHT, Scene.flat(Scene.yourFrame(), 0, WAITING_DECK_HEIGHT / 2, 0, false, 0))
+	TableCards.clear()
+	local stack = TableCards.placeDeck(
+		WAITING_DECK_HEIGHT,
+		Scene.flat(Scene.yourFrame(), 0, WAITING_DECK_HEIGHT / 2, 0, false, 0)
+	)
 	local mine = seats[Scene.you]
 	local waitingForYou = mine ~= nil and not mine.ready
 	if waitingForYou then
@@ -233,24 +165,24 @@ function Table.sync(view: View, names: { string })
 	local playing = view.phase == "play"
 	local yourMove = view.phase == "setup" or (playing and view.turn == you)
 	Seat.setAttention(if yourMove then Seat.ON_YOUR_MOVE else Seat.SITTING_BACK)
-	clearTable()
+	TableCards.clear()
 
 	if view.drawCount > 0 then
-		placeDeck(Scene.deckHeight(view.drawCount), Scene.drawPose(view.drawCount))
+		TableCards.placeDeck(Scene.deckHeight(view.drawCount), Scene.drawPose(view.drawCount))
 	end
 	for i, card in ipairs(view.pile) do
-		placeOnPile(card, Scene.pilePose(i, #view.pile))
+		TableCards.placeOnPile(card, Scene.pilePose(i, #view.pile))
 	end
 
 	-- nothing you can play: the pile itself asks to be taken
 	local stuck = playing and view.turn == you and view.canPickUp and #(view.legalRanks or {}) == 0
-	local topOfPile = cards.pile[#cards.pile]
+	local topOfPile = TableCards.pile[#TableCards.pile]
 	if stuck and topOfPile then
 		CardFactory.pulse(topOfPile, CardFactory.ORANGE)
 	end
 	-- game over: the deck glows; tap it to deal again
 	if view.phase == "over" then
-		local deck = cards.draw or placeDeck(Scene.deckHeight(DECK_SIZE), Scene.drawPose(DECK_SIZE))
+		local deck = TableCards.draw or TableCards.placeDeck(Scene.deckHeight(DECK_SIZE), Scene.drawPose(DECK_SIZE))
 		CardFactory.pulse(deck, CardFactory.GOLD)
 	end
 
@@ -258,7 +190,7 @@ function Table.sync(view: View, names: { string })
 		local downs: { [number]: BasePart } = {}
 		for slot, present in ipairs(info.downs) do
 			if present then
-				local part = place(CardFactory.new(nil), Scene.slotPose(p, slot, false))
+				local part = TableCards.place(CardFactory.new(nil), Scene.slotPose(p, slot, false))
 				if p == you then
 					part.CanQuery = true
 					part:SetAttribute("DownSlot", slot)
@@ -269,22 +201,22 @@ function Table.sync(view: View, names: { string })
 				downs[slot] = part
 			end
 		end
-		cards.downs[p] = downs
+		TableCards.downs[p] = downs
 
 		local ups: { [number]: BasePart } = {}
 		for slot, card in ipairs(info.ups) do
-			ups[slot] = place(CardFactory.new(card), Scene.slotPose(p, slot, true))
+			ups[slot] = TableCards.place(CardFactory.new(card), Scene.slotPose(p, slot, true))
 		end
-		cards.ups[p] = ups
+		TableCards.ups[p] = ups
 
 		local fan: { BasePart } = {}
 		if p ~= you then
 			for i = 1, math.min(info.handCount, OPPONENT_FAN_MAX) do
-				fan[i] = place(fanCard(), Scene.opponentHandPose(p, i, info.handCount))
+				fan[i] = TableCards.place(TableCards.fanCard(), Scene.opponentHandPose(p, i, info.handCount))
 			end
 			Plates.set(p, names[p] or "")
 		end
-		cards.hands[p] = fan
+		TableCards.hands[p] = fan
 	end
 
 	-- who each animal watches: the mover studies the table, everyone else watches the
@@ -317,21 +249,21 @@ end
 -- The opening deal: three face-down cards to every seat, then hands to the others.
 -- (Your own hand slides out of the deck as real cards when it is set.) Yields.
 function Table.deal(view: View)
-	clearTable()
+	TableCards.clear()
 	local deck = Scene.drawPose(DECK_SIZE)
-	placeDeck(Scene.deckHeight(DECK_SIZE), deck)
+	TableCards.placeDeck(Scene.deckHeight(DECK_SIZE), deck)
 	local top = deck + Vector3.new(0, 1.4, 0)
 	local seats = #view.players
 	for slot = 1, 3 do
 		for p = 1, seats do
-			Motion.fly(place(CardFactory.new(nil), top), Scene.slotPose(p, slot, false), 0.32, 1.6)
+			Motion.fly(TableCards.place(CardFactory.new(nil), top), Scene.slotPose(p, slot, false), 0.32, 1.6)
 			task.wait(0.07)
 		end
 	end
 	for _ = 1, 3 do
 		for p = 1, seats do
 			if p ~= Scene.you then
-				Motion.flyAway(place(fanCard(), top), Scene.handCenter(p), 0.32, 1.2)
+				Motion.flyAway(TableCards.place(TableCards.fanCard(), top), Scene.handCenter(p), 0.32, 1.2)
 				task.wait(0.05)
 			end
 		end
@@ -345,7 +277,7 @@ end
 
 -- cards: your hand, sorted so equal numbers are neighbours.
 function Table.setHand(hand: { Card }, styles: { [number]: Hand.Style }, setup: boolean)
-	Hand.set(hand, styles, setup, deckTop())
+	Hand.set(hand, styles, setup, TableCards.deckTop())
 end
 
 function Table.shakeCard(cardId: number)
@@ -354,7 +286,7 @@ end
 
 -- Starts cards toward the pile the instant you commit, before the server answers.
 function Table.anticipate(cardIds: { number })
-	local next = #cards.pile + 1
+	local next = #TableCards.pile + 1
 	Hand.throwToward(cardIds, Scene.pilePose(next, next) + Vector3.new(0, ANTICIPATE_LIFT, 0))
 end
 
@@ -362,157 +294,9 @@ end
 -- showing one thing that happened (each yields until its moment is over)
 ----------------------------------------------------------------------
 
-local function takeDown(p: number, slot: number): CFrame
-	local row = cards.downs[p]
-	local old = row and row[slot]
-	if old then
-		local pose = old.CFrame
-		old:Destroy()
-		row[slot] = nil
-		return pose
-	end
-	return Scene.slotPose(p, slot, false)
-end
-
-local function showPlay(event: GameEvent)
-	local p = event.player
-	for _, card in ipairs(event.cards or {}) do
-		local from: CFrame
-		if event.from == "down" then
-			from = takeDown(p, event.slot or 1)
-		elseif p == Scene.you then
-			from = Hand.remove(card.id) or Scene.handCenter(p)
-		else
-			local fan = cards.hands[p]
-			local held = fan and table.remove(fan)
-			from = if held then held.CFrame else Scene.handCenter(p)
-			if held then
-				held:Destroy()
-			end
-		end
-		local part = placeOnPile(card, from)
-		settlePile()
-		Effects.cardSound()
-		Motion.fly(part, Scene.pilePose(#cards.pile, #cards.pile), 0.45, 2.4, function()
-			Seat.shake(0.06, 0.1)
-		end, Motion.throwSpin())
-		Animals.gesture(p)
-		task.wait(0.17)
-	end
-	task.wait(0.4)
-end
-
-local function showBurn(event: GameEvent)
-	local target = Scene.pileTopPosition()
-	if event.reason == "ten" then
-		Effects.lightning(target)
-	else
-		Effects.shockwave(target, CardFactory.GOLD)
-	end
-	Effects.blowAway(cards.pile)
-	cards.pile = {}
-end
-
--- A blind card that was too low: held up for everyone to see, then dropped on the pile.
-local function showFlipFail(event: GameEvent)
-	local card = event.card
-	if not card then
-		return
-	end
-	local part = place(CardFactory.new(card), takeDown(event.player, event.slot or 1))
-	Animals.gesture(event.player)
-	local held = CFrame.lookAt(Scene.pileTopPosition() + Vector3.new(0, 3.2, 0), Seat.eye())
-		* CFrame.Angles(math.rad(-90), 0, 0)
-		* CFrame.Angles(0, math.pi / 2, 0)
-	Motion.fly(part, held, 0.45, 1)
-	task.wait(1.1)
-	part.CanQuery = true
-	part:SetAttribute("Pile", true)
-	table.insert(cards.pile, part)
-	Motion.fly(part, Scene.pilePose(#cards.pile, #cards.pile), 0.3, 0)
-	task.wait(0.35)
-end
-
-local function showPickup(event: GameEvent)
-	local p = event.player
-	if p == Scene.you then
-		-- your real cards lift straight off the pile when your hand is next set
-		Hand.liftOffFrom(Scene.flat(Scene.yourFrame(), 0.4, 0.3, -0.3, true, 0))
-		for _, part in ipairs(cards.pile) do
-			part:Destroy()
-		end
-		cards.pile = {}
-		return
-	end
-	local target = Scene.handCenter(p)
-	for _, part in ipairs(cards.pile) do
-		Motion.flyAway(part, target, 0.42, 2)
-		task.wait(0.035)
-	end
-	cards.pile = {}
-	task.wait(0.45)
-end
-
-local function showDraw(event: GameEvent)
-	local p = event.player
-	if p == Scene.you then
-		return -- your own new cards slide out of the deck as themselves
-	end
-	local count = if event.cards then #event.cards else (event.count or 0)
-	for _ = 1, count do
-		Motion.flyAway(place(fanCard(), deckTop()), Scene.handCenter(p), 0.35, 1.4)
-		task.wait(0.1)
-	end
-	task.wait(0.25)
-end
-
-local function showTakeUps(event: GameEvent)
-	local p = event.player
-	local row: { [number]: BasePart } = cards.ups[p] or {}
-	cards.ups[p] = {}
-	if p == Scene.you then
-		Hand.liftOffFrom(Scene.slotPose(p, 2, true))
-		for _, part in row do
-			part:Destroy()
-		end
-		return
-	end
-	for _, part in row do
-		Motion.flyAway(part, Scene.handCenter(p), 0.4, 1.5)
-		task.wait(0.08)
-	end
-	task.wait(0.4)
-end
-
-local function showWin(event: GameEvent)
-	Effects.shockwave(Scene.pileTopPosition(), CardFactory.GOLD)
-	-- the winner's own win moment, if they wear one (the server names it on the table)
-	local tableModel, effects = Scene.tableModel, Scene.fxFolder
-	local moment = tableModel and tableModel:GetAttribute("WinMoment")
-	if effects and typeof(moment) == "string" then
-		Looks.celebrate(effects, Scene.pileTopPosition() + Vector3.new(0, 2, 0), moment)
-	end
-	for seat = 1, Scene.seatCount do
-		Animals.emote(seat, if seat == event.player then "happy" else "sad")
-	end
-end
-
-local SHOW: { [string]: (GameEvent) -> () } = {
-	play = showPlay,
-	burn = showBurn,
-	flipFail = showFlipFail,
-	pickup = showPickup,
-	draw = showDraw,
-	takeUps = showTakeUps,
-	win = showWin,
-}
-
 -- Shows one event. Yields until its moment is over.
 function Table.play(event: GameEvent)
-	local show = SHOW[event.type]
-	if show then
-		show(event)
-	end
+	Playback.play(event)
 end
 
 -- Seat p's animal reacts: "happy" hops, "sad" slumps.
@@ -528,7 +312,7 @@ end
 
 -- Fans the whole pile out for a moment so you can look through it.
 function Table.spreadPile()
-	local pile = cards.pile
+	local pile = TableCards.pile
 	local total = #pile
 	if total == 0 then
 		return
@@ -542,7 +326,7 @@ function Table.spreadPile()
 		TweenService:Create(part, SPREAD, { CFrame = pose }):Play()
 	end
 	task.delay(SPREAD_SECONDS, function()
-		if cards.pile ~= pile then
+		if TableCards.pile ~= pile then
 			return -- the table has moved on
 		end
 		for i, part in ipairs(pile) do
