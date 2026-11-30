@@ -43,6 +43,8 @@ local Kit = {
 	PARQUET = "ThreesParquet",
 	CARPET = "ThreesCarpet",
 
+	SIT_PROMPT = "SitHere", -- the name of the prompt on every lobby seat
+
 	SERIF = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold),
 
 	count = 0, -- parts made since the last reset
@@ -197,6 +199,8 @@ function Kit.paint(part: Part, text: string, color: Color3, scale: number?): Tex
 end
 
 -- Somewhere to sit. The cushion you see is separate; this is the part that seats you.
+-- Brushing against it does nothing: you sit by its prompt, which the server's LobbySeats
+-- script answers.
 function Kit.seat(parent: Instance, at: CFrame): Seat
 	local seat = Instance.new("Seat")
 	seat.Name = "Seat"
@@ -205,6 +209,14 @@ function Kit.seat(parent: Instance, at: CFrame): Seat
 	seat.Transparency = 1
 	seat.Anchored = true
 	seat.CanCollide = false
+	seat.CanTouch = false -- or walking past would sit you down
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = Kit.SIT_PROMPT
+	prompt.ActionText = "Sit"
+	prompt.ObjectText = ""
+	prompt.MaxActivationDistance = 7
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = seat
 	seat.Parent = parent
 	Kit.count += 1
 	return seat
