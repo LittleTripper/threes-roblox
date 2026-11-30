@@ -19,7 +19,7 @@ local CREAM = Color3.fromRGB(244, 232, 208)
 local WINE = Color3.fromRGB(84, 22, 30)
 local SERIF = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
 
-local LEAST_SECONDS = 2.6 -- the name is always up at least this long, so it never just flashes
+local LEAST_SECONDS = 3.5 -- the name is up at least this long: time to read it, and for the lamps to light
 local MOST_SECONDS = 12 -- and the square is shown by now even if something never loads
 local FADE_IN = TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local FADE_OUT = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
