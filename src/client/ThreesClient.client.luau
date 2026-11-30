@@ -14,6 +14,7 @@ local Rules = require(shared:WaitForChild("ThreesRules"))
 local Types = require(shared:WaitForChild("Types"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local TableView = require(script.Parent:WaitForChild("Table"))
+local Words = require(script.Parent:WaitForChild("Words"))
 
 type Card = Types.Card
 type View = Types.View
@@ -31,8 +32,6 @@ local SETUP_LOCK_SECONDS = 1.6 -- after your third saved card, how long before i
 local PILE_DOUBLE_TAP_SECONDS = 0.45
 local REDEAL_DELAY = 0.4 -- between clearing a finished game and asking for the next
 local BURN_PAUSE = 1.1 -- lets a cleared pile finish blowing away
-local TIPS_FOR_PLAYS = 8 -- how many of your plays still get a tip about what the pile needs
-local CONTROL_TIP_PLAYS = 2 -- and how many get the tip about how to play at all
 local TABLE_WAIT_SECONDS = 5
 
 local view: View? = nil
@@ -69,20 +68,6 @@ local function selectedIds(current: View): { number }
 	return ids
 end
 
--- What the pile will accept, in a few lower-case words.
-local function pileNeeds(current: View): string
-	if current.openingRank then
-		return "start with a " .. Rules.RANK_NAMES[current.openingRank]
-	end
-	local top = current.pileTop[#current.pileTop]
-	if not top or top.rank == CONFIG.resetRank then
-		return "play anything"
-	elseif top.rank == CONFIG.lowRank then
-		return "play a " .. Rules.RANK_NAMES[CONFIG.lowRank] .. " or lower"
-	end
-	return Rules.RANK_NAMES[top.rank] .. " or higher"
-end
-
 ----------------------------------------------------------------------
 -- drawing the current state
 ----------------------------------------------------------------------
@@ -111,34 +96,7 @@ local function renderHand(current: View)
 end
 
 local function renderCaption(current: View)
-	local you = current.you
-	local me = you and current.players[you]
-	if current.phase == "setup" then
-		if me and me.upsChosen then
-			Hud.setCaption("WAIT")
-		else
-			Hud.setCaption("PICK 3 TO SAVE", "tap a card to move it up")
-		end
-	elseif current.phase == "play" then
-		if not isMyTurn(current) then
-			Hud.setCaption("WAIT")
-		elseif current.mustFlip then
-			Hud.setCaption("YOUR TURN", "tap a face-down card")
-		elseif #(current.legalRanks or {}) == 0 then
-			Hud.setCaption("TAKE THE PILE", "double tap the pile")
-		elseif playsMade < CONTROL_TIP_PLAYS then
-			Hud.setCaption("YOUR TURN", "tap a card to pull it out, tap it again to play")
-		else
-			-- the 7 rule is always spelled out because it runs backwards
-			local top = current.pileTop[#current.pileTop]
-			local afterSeven = top ~= nil and top.rank == CONFIG.lowRank
-			Hud.setCaption("YOUR TURN", if afterSeven or playsMade < TIPS_FOR_PLAYS then pileNeeds(current) else nil)
-		end
-	else
-		local winner = current.winner
-		local title = if winner == you then "YOU WIN" else string.upper(names[winner or 0] or "") .. " WINS"
-		Hud.setCaption(title, "tap the deck to play again")
-	end
+	Hud.setCaption(Words.caption(current, names, playsMade))
 end
 
 local function render()
@@ -159,43 +117,31 @@ local function playEvents(events: { GameEvent })
 		local who = event.player
 		if event.type == "play" then
 			TableView.play(event)
-			local cards = event.cards or {}
-			local rank = cards[1] and cards[1].rank
 			if event.from == "down" then
 				TableView.react(who, "happy")
 			end
-			if rank == CONFIG.burnRank then
-				Hud.teach("ten", "a 10 clears the pile and that player goes again")
-			elseif rank == CONFIG.resetRank then
-				Hud.teach("two", "a 2 goes on anything")
-			elseif rank == CONFIG.lowRank then
-				Hud.teach("seven", "after a 7 the next card must be 7 or lower")
-			elseif #cards >= 2 then
-				Hud.teach("multi", "same number? tap the stack again to pull out another")
-			end
 		elseif event.type == "burn" then
-			if event.reason == "fourOfAKind" then
-				Hud.teach("four", "four of a kind clears the pile too")
-			end
 			TableView.react(who, "happy")
 			TableView.play(event)
 			task.wait(BURN_PAUSE)
 		elseif event.type == "flipFail" then
 			TableView.play(event)
-			Hud.teach("flip", "face-down cards are a gamble: too low and you take the pile")
 			TableView.react(who, "sad")
 		elseif event.type == "pickup" then
-			Hud.teach("pickup", "nothing to play means taking the whole pile")
 			TableView.react(who, "sad")
 			TableView.play(event)
 			if #(event.cards or {}) >= 6 then
 				TableView.shake(0.4, 0.3)
 			end
 		elseif event.type == "takeUps" then
-			Hud.teach("ups", "hand and deck empty: the saved cards come next, then the face-down ones")
 			TableView.play(event)
 		elseif event.type == "draw" or event.type == "win" then
 			TableView.play(event)
+		end
+		-- the lesson comes after the move it explains has been seen
+		local key, lesson = Words.lesson(event)
+		if key and lesson then
+			Hud.teach(key, lesson)
 		end
 	end
 end
@@ -359,7 +305,7 @@ local function playPulled(current: View)
 			TableView.shakeCard(id)
 		end
 		-- say why, every time: a wiggle alone leaves a new player guessing
-		Hud.note(if isMyTurn(current) then pileNeeds(current) else "wait for your turn")
+		Hud.note(if isMyTurn(current) then Words.pileNeeds(current) else "wait for your turn")
 		return
 	end
 	playsMade += 1

@@ -35,6 +35,7 @@ local RELOAD_SECONDS = 30 -- how often a profile that failed to load is tried ag
 local AUTOSAVE_SECONDS = 180
 local SHUTDOWN_SECONDS = 20 -- the longest a closing server waits for its saves
 local RECEIPTS_KEPT = 40
+local NO_STUDIO_ACCESS = "Studio access to APIs is not allowed"
 
 -- The two things asked of storage. `update` must behave like DataStore:UpdateAsync:
 -- `change` gets what is stored now and returns what to store, or nil to leave it alone.
@@ -170,6 +171,8 @@ local function reloadLater(player: Player, session: Session)
 			if ok and sessions[player] == session then
 				adopt(session, stored)
 				tell(player, session, nil)
+			elseif not ok and string.find(tostring(stored), NO_STUDIO_ACCESS, 1, true) then
+				return -- Studio with API access off: asking again only fills the output with errors
 			end
 		end
 	end)
