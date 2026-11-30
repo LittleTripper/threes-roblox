@@ -385,6 +385,48 @@ function Street.fountain(parent: Instance, at: Vector3): Model
 	return model
 end
 
+-- The three numbers with a rule of their own, as on the cards themselves.
+local HOUSE_RULES = {
+	{ rank = "2", word = "ANY", color = Color3.fromRGB(58, 150, 150) },
+	{ rank = "7", word = "LOWER", color = Color3.fromRGB(58, 150, 150) },
+	{ rank = "10", word = "CLEAR", color = Color3.fromRGB(214, 110, 44) },
+}
+
+-- A lit notice board on two posts showing the house rules as three big cards.
+-- `frame` is a street frame at its foot; the board faces the way the frame looks.
+function Street.rulesBoard(parent: Instance, frame: CFrame)
+	local model = Kit.group(parent, "RulesBoard")
+	for _, side in { -1, 1 } do
+		Kit.block(
+			model,
+			"BoardPost",
+			Vector3.new(0.5, 8.4, 0.5),
+			Kit.place(frame, side * 5.6, 4.2, 0),
+			Kit.WOOD_DARK,
+			WOOD,
+			true
+		)
+	end
+	Kit.block(model, "Board", Vector3.new(11.6, 5.6, 0.3), Kit.place(frame, 0, 5.4, 0), Kit.WOOD, WOOD, true)
+	Kit.block(model, "BoardRoof", Vector3.new(12.6, 0.3, 1.6), Kit.place(frame, 0, 8.5, 0.3), Kit.WOOD_DARK, WOOD)
+	for i, rule in HOUSE_RULES do
+		local x = (2 - i) * 3.6 -- read left to right from in front: 2, 7, 10
+		local card = Kit.block(model, "RuleCard", Vector3.new(2.8, 3.6, 0.12), Kit.place(frame, x, 5.9, 0.2), Kit.CREAM)
+		Kit.paint(card, rule.rank, Color3.fromRGB(38, 34, 40), 0.7)
+		local tag = Kit.block(model, "RuleTag", Vector3.new(2.8, 0.8, 0.14), Kit.place(frame, x, 3.5, 0.2), rule.color)
+		local word = Kit.paint(tag, rule.word, Color3.fromRGB(20, 18, 20), 0.78)
+		word.Font = Enum.Font.GothamBold
+		for _, label in { card, tag } do
+			local gui = label:FindFirstChildOfClass("SurfaceGui")
+			if gui then
+				gui.LightInfluence = 0.3 -- readable at night
+			end
+		end
+	end
+	local lamp = Kit.block(model, "BoardLamp", Vector3.new(8, 0.2, 0.3), Kit.place(frame, 0, 8.2, 0.9), Kit.GLOW, NEON)
+	Kit.light(lamp, 0.8, 12)
+end
+
 -- The way in: two stone piers, a beam with the square's name, and iron bars across.
 function Street.gate(parent: Instance, frame: CFrame, width: number)
 	local model = Kit.group(parent, "Gate")

@@ -135,6 +135,8 @@ local function dressing(parent: Instance)
 	for _, sz in { -1, 1 } do
 		Street.stringLights(parent, Vector3.new(ring, top, sz * ring), Vector3.new(52, top, sz * 10), 2.2, 14)
 	end
+	-- the house rules, on a board beside the path to the club where you pass it walking in
+	Street.rulesBoard(parent, Kit.wall(Vector3.new(-15, 0, -40), Vector3.new(0.35, 0, 1).Unit))
 	-- trees toward the corners
 	for i, corner in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 		Street.tree(parent, Vector3.new(corner[1] * 40, Kit.FLOOR_Y, corner[2] * 40), i)
