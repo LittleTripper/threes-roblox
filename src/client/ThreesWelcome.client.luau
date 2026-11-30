@@ -1,7 +1,8 @@
 --!strict
 --[[
 	ThreesWelcome — one line of help when you arrive in the square, then it
-	gets out of the way. The square's own signs do the rest.
+	gets out of the way. The square's own signs do the rest. It waits for the
+	intro (ReplicatedFirst.ThreesIntro) to lift, so it is not spent behind it.
 ]]
 
 local Players = game:GetService("Players")
@@ -9,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local TEXT = "play cards at THREES  ·  dress up at WARDROBE"
 local SHOW_SECONDS = 9
+local INTRO_WAIT_SECONDS = 15 -- if the intro never reports, carry on anyway
 local FADE = TweenInfo.new(1.2)
 
 local gui = Instance.new("ScreenGui")
@@ -30,6 +32,12 @@ line.Font = Enum.Font.GothamMedium
 line.TextTransparency = 1
 line.Parent = gui
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+local player = Players.LocalPlayer
+local waited = 0
+while not player:GetAttribute("IntroDone") and waited < INTRO_WAIT_SECONDS do
+	waited += task.wait(0.2)
+end
 
 TweenService:Create(line, FADE, { TextTransparency = 0 }):Play()
 task.wait(SHOW_SECONDS)

@@ -70,6 +70,12 @@
         }
       },
       "$ignoreUnknownInstances": true
+    },
+    "ReplicatedFirst": {
+      "$ignoreUnknownInstances": true,
+      "ThreesIntro": {
+        "$path": "src/first/ThreesIntro.client.luau"
+      }
     }
   },
   "syncbackRules": {
