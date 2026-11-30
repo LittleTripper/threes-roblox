@@ -115,7 +115,7 @@ local function dressing(parent: Instance)
 	end
 	for _, x in { -11, 11 } do
 		Street.lamp(parent, Vector3.new(x, Kit.FLOOR_Y, -52), 0.9)
-		Street.lamp(parent, Vector3.new(x, Kit.FLOOR_Y, 50), 0.9)
+		Street.lamp(parent, Vector3.new(x * 2, Kit.FLOOR_Y, 53), 0.9) -- wide of the gate, clear of the first view
 	end
 	for _, z in { -10, 10 } do
 		Street.lamp(parent, Vector3.new(52, Kit.FLOOR_Y, z), 0.9)
@@ -127,7 +127,7 @@ local function dressing(parent: Instance)
 	local ring = 27 * math.sqrt(0.5)
 	for _, sx in { -1, 1 } do
 		Street.stringLights(parent, Vector3.new(sx * ring, top, -ring), Vector3.new(sx * 11, top, -52), 2.2, 14)
-		Street.stringLights(parent, Vector3.new(sx * ring, top, ring), Vector3.new(sx * 11, top, 50), 2.2, 14)
+		Street.stringLights(parent, Vector3.new(sx * ring, top, ring), Vector3.new(sx * 22, top, 53), 2.2, 14)
 		Street.stringLights(parent, Vector3.new(sx * ring, top, -ring), Vector3.new(sx * ring, top, ring), 2.8, 18)
 	end
 	Street.stringLights(parent, Vector3.new(-ring, top, -ring), Vector3.new(ring, top, -ring), 2.8, 18)
