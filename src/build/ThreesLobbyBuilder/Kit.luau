@@ -14,6 +14,8 @@
 	"two studs left of the middle, against the wall".
 ]]
 
+local ServerStorage = game:GetService("ServerStorage")
+
 local Kit = {
 	HEIGHT = 16, -- ceilings indoors
 	FLOOR_Y = 0.3,
@@ -51,6 +53,8 @@ local Kit = {
 }
 
 local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- stands a cylinder on its end
+local FACE_OUT = CFrame.Angles(0, math.pi, 0) -- a modelled piece's front is its +Z; a wall frame looks along -Z
+local MODELLED = "ThreesKit" -- the folder in ServerStorage holding the pieces modelled in Blender
 
 function Kit.block(
 	parent: Instance,
@@ -196,6 +200,45 @@ function Kit.paint(part: Part, text: string, color: Color3, scale: number?): Tex
 	label.FontFace = Kit.SERIF
 	label.Parent = gui
 	return label
+end
+
+-- A piece modelled in Blender (Threes-Models/builds.blend), copied from ServerStorage.ThreesKit.
+-- `at` is where its middle goes, on a wall frame; `size` stretches it. Returns nil if the
+-- place has no such piece, so a builder can fall back to plain parts.
+function Kit.mesh(
+	parent: Instance,
+	name: string,
+	at: CFrame,
+	size: Vector3?,
+	color: Color3,
+	material: Enum.Material?
+): MeshPart?
+	local folder = ServerStorage:FindFirstChild(MODELLED)
+	local template = folder and folder:FindFirstChild(name)
+	if not (template and template:IsA("MeshPart")) then
+		return nil
+	end
+	local part = template:Clone()
+	if size then
+		part.Size = size
+	end
+	part.CFrame = at * FACE_OUT
+	part.Color = color
+	part.Material = material or Enum.Material.SmoothPlastic
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	part.Parent = parent
+	Kit.count += 1
+	return part
+end
+
+-- Does the place have this modelled piece?
+function Kit.has(name: string): boolean
+	local folder = ServerStorage:FindFirstChild(MODELLED)
+	return folder ~= nil and folder:FindFirstChild(name) ~= nil
 end
 
 -- Somewhere to sit. The cushion you see is separate; this is the part that seats you.

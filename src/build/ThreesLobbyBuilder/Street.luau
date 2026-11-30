@@ -32,8 +32,13 @@ export type Front = {
 	roof: Color3?,
 }
 
+local ARCH_WINDOW = Vector2.new(2.6, 3.7) -- the opening the modelled window was made for
+local AWNING_REACH = 3 -- how far a modelled awning comes out from the wall
+local AWNING_DROP = 3 -- how much taller than modelled it is drawn
+
 -- A window: a lit or dark pane set back behind a frame with a cross bar. `x`, `y` is its
 -- centre on the wall. From the wall outwards, one Kit.STEP apart: pane, curtains, frame.
+-- `arched` asks for the modelled round-topped window, if the place has it.
 function Street.window(
 	parent: Instance,
 	frame: CFrame,
@@ -41,10 +46,36 @@ function Street.window(
 	y: number,
 	width: number,
 	height: number,
-	lit: boolean
+	lit: boolean,
+	arched: boolean?
 )
 	local trim = Color3.fromRGB(44, 34, 30)
 	local step = Kit.STEP
+	if arched and Kit.has("WindowArch") then
+		-- The modelled window: an arched pane in an arched frame with its bars and sill.
+		-- It was modelled for an opening 2.6 wide and 3.7 tall and is stretched to this one.
+		local sx, sy = width / ARCH_WINDOW.X, height / ARCH_WINDOW.Y
+		local pane = Kit.mesh(
+			parent,
+			"WindowPane",
+			Kit.place(frame, x, y, 0.075),
+			Vector3.new(2.6 * sx, 3.7 * sy, 0.15),
+			if lit then WINDOW_GLOW else Kit.NIGHT,
+			if lit then NEON else Enum.Material.Glass
+		)
+		if pane then
+			pane.Reflectance = if lit then 0 else 0.15
+		end
+		Kit.mesh(
+			parent,
+			"WindowArch",
+			Kit.place(frame, x, y + 0.04 * sy, 0.35),
+			Vector3.new(3.5 * sx, 4.22 * sy, 0.7),
+			trim,
+			WOOD
+		)
+		return
+	end
 	-- a slab whose front face stands `out` from the wall and whose back is buried in it
 	local function layer(
 		name: string,
@@ -237,36 +268,43 @@ function Street.front(parent: Instance, frame: CFrame, x: number, spec: Front, s
 	-- the door is set back one step behind its frame; the stone footing stops either side of it
 	local doorColor = spec.awning or Kit.WOOD
 	local trim = Color3.fromRGB(44, 34, 30)
-	Kit.block(
-		model,
-		"Door",
-		Vector3.new(3, 6.4, 0.2 + Kit.STEP),
-		Kit.place(frame, doorX, 3.2, (Kit.STEP - 0.2) / 2),
-		doorColor:Lerp(Color3.new(0, 0, 0), 0.35),
-		WOOD
-	)
-	local frameOut = Kit.STEP * 3
-	for _, jamb in { -1, 1 } do
+	local doorShade = doorColor:Lerp(Color3.new(0, 0, 0), 0.35)
+	if Kit.has("DoorArch") then
+		-- the modelled door: a round-topped leaf in a round-topped surround
+		Kit.mesh(model, "DoorLeaf", Kit.place(frame, doorX, 3.25, 0.075), nil, doorShade, WOOD)
+		Kit.mesh(model, "DoorArch", Kit.place(frame, doorX, 3.45, 0.25), nil, trim, WOOD)
+	else
+		Kit.block(
+			model,
+			"Door",
+			Vector3.new(3, 6.4, 0.2 + Kit.STEP),
+			Kit.place(frame, doorX, 3.2, (Kit.STEP - 0.2) / 2),
+			doorShade,
+			WOOD
+		)
+		local frameOut = Kit.STEP * 3
+		for _, jamb in { -1, 1 } do
+			Kit.block(
+				model,
+				"DoorFrame",
+				Vector3.new(0.3, 6.4, 0.2 + frameOut),
+				Kit.place(frame, doorX + jamb * 1.65, 3.2, (frameOut - 0.2) / 2),
+				trim,
+				WOOD
+			)
+		end
 		Kit.block(
 			model,
 			"DoorFrame",
-			Vector3.new(0.3, 6.4, 0.2 + frameOut),
-			Kit.place(frame, doorX + jamb * 1.65, 3.2, (frameOut - 0.2) / 2),
+			Vector3.new(3.6, 0.4, 0.2 + frameOut),
+			Kit.place(frame, doorX, 6.6, (frameOut - 0.2) / 2),
 			trim,
 			WOOD
 		)
 	end
-	Kit.block(
-		model,
-		"DoorFrame",
-		Vector3.new(3.6, 0.4, 0.2 + frameOut),
-		Kit.place(frame, doorX, 6.6, (frameOut - 0.2) / 2),
-		trim,
-		WOOD
-	)
 	Kit.ball(model, "DoorKnob", 0.3, Kit.place(frame, doorX - doorSide * 1.05, 3.1, Kit.STEP + 0.12), Kit.BRASS, METAL)
 	local footingOut = 0.35
-	for _, piece in { { x - w / 2 + Kit.STEP, doorX - 1.8 }, { doorX + 1.8, x + w / 2 - Kit.STEP } } do
+	for _, piece in { { x - w / 2 + Kit.STEP, doorX - 2.05 }, { doorX + 2.05, x + w / 2 - Kit.STEP } } do
 		local from, to = piece[1], piece[2]
 		if to - from > 0.2 then
 			Kit.block(
@@ -283,20 +321,43 @@ function Street.front(parent: Instance, frame: CFrame, x: number, spec: Front, s
 	local shopX = x - doorSide * 2.2
 	Street.window(model, frame, shopX, 4.1, shopWidth, 4.4, random:NextNumber() < 0.75)
 	if spec.awning then
-		-- strips side by side, never one cloth laid on another
-		local strips = math.floor(shopWidth / 2) * 2 + 1
 		local span = shopWidth + 1.2
-		for i = 1, strips do
-			local sx = shopX - span / 2 + (i - 0.5) * (span / strips)
-			local stripAt = Kit.place(frame, sx, 7.5, 1.3) * CFrame.Angles(math.rad(-22), 0, 0)
-			Kit.block(
+		if Kit.has("AwningA") then
+			-- The modelled awning: sloping cloth with a scalloped edge, in two meshes of
+			-- alternate stripes. Each was modelled one stud wide and deep.
+			local size = Vector3.new(0.875 * span, 0.68 * AWNING_DROP, AWNING_REACH)
+			local y, out = 8.3 - 0.34 * AWNING_DROP, AWNING_REACH / 2
+			Kit.mesh(
 				model,
-				"Awning",
-				Vector3.new(span / strips, 0.2, 3),
-				stripAt,
-				if i % 2 == 1 then spec.awning else Kit.CREAM,
+				"AwningA",
+				Kit.place(frame, shopX + 0.0625 * span, y, out),
+				size,
+				spec.awning,
 				Enum.Material.Fabric
 			)
+			Kit.mesh(
+				model,
+				"AwningB",
+				Kit.place(frame, shopX - 0.0625 * span, y, out),
+				size,
+				Kit.CREAM,
+				Enum.Material.Fabric
+			)
+		else
+			-- strips side by side, never one cloth laid on another
+			local strips = math.floor(shopWidth / 2) * 2 + 1
+			for i = 1, strips do
+				local sx = shopX - span / 2 + (i - 0.5) * (span / strips)
+				local stripAt = Kit.place(frame, sx, 7.5, 1.3) * CFrame.Angles(math.rad(-22), 0, 0)
+				Kit.block(
+					model,
+					"Awning",
+					Vector3.new(span / strips, 0.2, 3),
+					stripAt,
+					if i % 2 == 1 then spec.awning else Kit.CREAM,
+					Enum.Material.Fabric
+				)
+			end
 		end
 	end
 	if spec.sign then
@@ -311,7 +372,7 @@ function Street.front(parent: Instance, frame: CFrame, x: number, spec: Front, s
 	while floorY + 2.6 < h do
 		for column = 1, columns do
 			local wx = x - w / 2 + (column - 0.5) * (w / columns)
-			Street.window(model, frame, wx, floorY, 2.6, 3.6, random:NextNumber() < 0.45)
+			Street.window(model, frame, wx, floorY, 2.6, 3.6, random:NextNumber() < 0.45, true)
 		end
 		floorY += 6
 	end
