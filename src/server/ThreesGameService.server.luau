@@ -15,11 +15,14 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local shared = ReplicatedStorage:WaitForChild("Threes")
 local Bot = require(shared.ThreesBot)
+local Catalog = require(shared.Catalog)
+local Looks = require(shared.Looks)
 local Rules = require(shared.ThreesRules)
 local Types = require(shared.Types)
 
 local Actions = require(script.Parent.Actions)
 local DoorLamps = require(script.Parent.DoorLamps)
+local PlayerData = require(script.Parent.PlayerData)
 
 type GameState = Types.GameState
 type GameEvent = Types.GameEvent
@@ -53,6 +56,8 @@ type SeatRecord = {
 	botName: string,
 	player: Player?,
 	ready: boolean,
+	skin: Model?, -- the animal sitting in for a player who wears a character
+	skinId: string?,
 }
 
 type GameTable = {
@@ -117,12 +122,41 @@ local function broadcast(T: GameTable, events: { GameEvent }?)
 	end
 end
 
+-- A player who wears a character sits as that animal: it takes their chair and their own
+-- avatar is hidden. Everyone else's client then brings it to life like any house animal.
+local function dressSeat(T: GameTable, p: number, seat: SeatRecord)
+	local player = seat.player
+	local profile = player and PlayerData.get(player)
+	local wornId = profile and profile.wearing[Catalog.CHARACTER]
+	local item = if wornId then Catalog.item(wornId) else nil
+	local source = if item and item.bot then template:FindFirstChild("Bot" .. item.bot) else nil
+	local wanted = if item and source then item.id else nil
+	if seat.skinId ~= wanted then
+		if seat.skin then
+			seat.skin:Destroy()
+		end
+		seat.skin, seat.skinId = nil, wanted
+		if source and source:IsA("Model") then
+			local skin = source:Clone()
+			skin.Name = "Bot" .. p
+			skin:PivotTo(seat.bot:GetPivot())
+			skin.Parent = T.model
+			seat.skin = skin
+		end
+	end
+	local character = player and player.Character
+	if character then
+		Looks.setHidden(character, wanted ~= nil)
+	end
+end
+
 -- The animals sit at the table only while they are playing. The lamps over the room's
 -- door show how many friends are inside.
 local function refreshSeats(T: GameTable)
 	local taken: { boolean } = {}
 	for p, seat in ipairs(T.seats) do
 		local botPlays = T.state ~= nil and seat.player == nil
+		dressSeat(T, p, seat)
 		seat.bot.Parent = if botPlays then T.model else T.storage
 		seat.part.Disabled = botPlays
 		seat.prompt.Enabled = seat.player == nil and not botPlays
@@ -153,6 +187,18 @@ local function backToWaiting(T: GameTable)
 	end
 	refreshSeats(T)
 	broadcast(T)
+end
+
+-- Everyone who played to the end earns chips; the winner earns more.
+local function payOut(T: GameTable, winner: number)
+	for p, seat in ipairs(T.seats) do
+		local player = seat.player
+		if player then
+			local won = p == winner
+			local chips = Catalog.PAY_FOR_PLAYING + (if won then Catalog.PAY_FOR_WINNING else 0)
+			PlayerData.addChips(player, chips, { earned = chips, won = won })
+		end
+	end
 end
 
 -- Lets the house make the move for seat p. Returns false if the rules refused it.
@@ -237,6 +283,10 @@ local function runGame(T: GameTable)
 			end
 		end
 	end
+	local winner = state.winner
+	if running() and winner then
+		payOut(T, winner)
+	end
 end
 
 ----------------------------------------------------------------------
@@ -263,6 +313,10 @@ local function unsit(player: Player)
 	end
 	local T, p = info.table, info.seat
 	seatOf[player] = nil
+	local character = player.Character
+	if character then
+		Looks.setHidden(character, false)
+	end
 	T.seats[p].player = nil
 	T.seats[p].ready = false
 	if player.Parent then
@@ -311,6 +365,8 @@ local function makeTable(index: number, spot: Vector3): GameTable
 			botName = (bot:GetAttribute("DisplayName") :: string?) or ("Bot " .. p),
 			player = nil,
 			ready = false,
+			skin = nil,
+			skinId = nil,
 		}
 		prompt.Triggered:Connect(function(player: Player)
 			local character = player.Character

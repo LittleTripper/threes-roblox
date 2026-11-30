@@ -132,10 +132,25 @@ function Animals.forget()
 	table.clear(lookTargets)
 end
 
+-- If you play as an animal it sits where your eyes are, so you alone do not see it.
+local function hideOwn()
+	local tableModel = Scene.tableModel
+	local own = tableModel and tableModel:FindFirstChild("Bot" .. Scene.you)
+	if own and not own:GetAttribute("HiddenFromOwner") then
+		own:SetAttribute("HiddenFromOwner", true)
+		for _, part in ipairs(own:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = 1
+			end
+		end
+	end
+end
+
 -- `yourEye` is where the local player's camera sits.
 function Animals.step(dt: number, yourEye: Vector3)
 	local now = os.clock()
 	local follow = 1 - math.exp(-LOOK_RATE * dt)
+	hideOwn()
 	for p = 1, Scene.seatCount do
 		local animal = if p ~= Scene.you then find(p) else nil
 		if animal then

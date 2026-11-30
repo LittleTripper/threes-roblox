@@ -412,6 +412,83 @@ return function(): Report
 	end)
 
 	local games, totalTurns, maxTurns = 0, 0, 0
+	-- The order a fresh deal leaves the 52 cards in: each seat's face-down cards and
+	-- hand, then the draw pile.
+	local function dealtOrder(state: GameState): { Card }
+		local order: { Card } = {}
+		for _, player in ipairs(state.players) do
+			for _, down in ipairs(player.downs) do
+				if typeof(down) == "table" then
+					table.insert(order, down)
+				end
+			end
+			table.move(player.hand, 1, #player.hand, #order + 1, order)
+		end
+		table.move(state.draw, 1, #state.draw, #order + 1, order)
+		return order
+	end
+
+	test("every deal is one standard deck: 52 cards, 13 ranks in 4 suits, no repeats", function()
+		for seed = 1, 200 do
+			local order = dealtOrder(Rules.newGame(2 + seed % 4, makeRng(seed)))
+			expect(#order == 52, "dealt " .. #order .. " cards")
+			local seen: { [number]: boolean } = {}
+			for _, dealt in ipairs(order) do
+				local key = dealt.rank * 10 + dealt.suit
+				expect(dealt.rank >= 2 and dealt.rank <= 14 and dealt.suit >= 1 and dealt.suit <= 4, "not a real card")
+				expect(not seen[key], "the same card was dealt twice")
+				seen[key] = true
+			end
+		end
+	end)
+
+	test("the shuffle has no bias: every card is equally likely to land anywhere", function()
+		-- Count where each card lands over many shuffles and compare with an even
+		-- spread (a chi-squared test over all 52 x 52 card-and-place pairs).
+		local SHUFFLES = 10400
+		local rng = makeRng(20261130)
+		local landed: { { number } } = table.create(52)
+		for id = 1, 52 do
+			landed[id] = table.create(52, 0)
+		end
+		for _ = 1, SHUFFLES do
+			for place, dealt in ipairs(dealtOrder(Rules.newGame(4, rng))) do
+				landed[dealt.id][place] += 1
+			end
+		end
+		local expected = SHUFFLES / 52
+		local chi = 0
+		for id = 1, 52 do
+			for place = 1, 52 do
+				local off = landed[id][place] - expected
+				chi += off * off / expected
+			end
+		end
+		-- a fair shuffle scores about 2601 here, give or take 72; a biased one scores far higher
+		expect(chi < 2601 + 5 * 72, "shuffle looks biased: chi-squared " .. math.floor(chi))
+		expect(chi > 2601 - 5 * 72, "shuffle looks too even to be random: chi-squared " .. math.floor(chi))
+	end)
+
+	test("no two games get the same deck", function()
+		-- the server makes its random source exactly like this, once per game
+		local function freshRng(): Types.Rng
+			local random = Random.new()
+			return function(n: number): number
+				return random:NextInteger(1, n)
+			end
+		end
+		local seen: { [string]: boolean } = {}
+		for _ = 1, 300 do
+			local ids: { string } = {}
+			for i, dealt in ipairs(dealtOrder(Rules.newGame(4, freshRng()))) do
+				ids[i] = tostring(dealt.id)
+			end
+			local deck = table.concat(ids, ",")
+			expect(not seen[deck], "two games were dealt the same deck")
+			seen[deck] = true
+		end
+	end)
+
 	test("600 bot games finish with all 52 cards accounted for", function()
 		for n = 2, 5 do
 			for seed = 1, 150 do

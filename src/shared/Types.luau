@@ -162,4 +162,40 @@ export type TableMeta = {
 	left: boolean?,
 }
 
+----------------------------------------------------------------------
+-- the wardrobe
+----------------------------------------------------------------------
+
+-- What an item changes: who you are at the table, the glow around you, or what is on your head.
+-- (Declared as string: see ItemKind's values in Catalog.)
+export type ItemKind = string
+
+export type Item = {
+	id: string,
+	kind: ItemKind,
+	name: string,
+	price: number, -- in chips
+	bot: number?, -- characters: which of the table's animals this is
+}
+
+-- Chips for Robux. `product` is the developer product's id on Roblox.
+export type ChipPack = { product: number, chips: number, name: string, robux: number }
+
+-- Everything saved about a player.
+export type Profile = {
+	chips: number,
+	owned: { [string]: boolean }, -- by item id
+	wearing: { [ItemKind]: string }, -- item id per kind; nothing for a kind means your own look
+	receipts: { string }, -- the last Robux purchases already paid out
+}
+
+-- Server -> client, on the Profile remote: Profile(profile, note)
+-- `note` says what just happened, when something did.
+export type ProfileNote = {
+	earned: number?, -- chips just added,
+	won: boolean?, -- for winning (otherwise for playing),
+	bought: boolean?, -- or for Robux
+	refused: string?, -- why a wardrobe request was turned down
+}
+
 return nil
