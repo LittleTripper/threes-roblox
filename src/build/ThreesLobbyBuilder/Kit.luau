@@ -107,6 +107,22 @@ function Kit.ball(
 	return part
 end
 
+-- A very small glowing or coloured thing (a bulb, a flower). A cube turned on its corner
+-- reads as a dot at this size and costs a fraction of a ball's triangles; there are hundreds.
+local ON_CORNER = CFrame.Angles(math.rad(45), math.rad(35), 0)
+
+function Kit.dot(
+	parent: Instance,
+	name: string,
+	size: number,
+	at: CFrame | Vector3,
+	color: Color3,
+	material: Enum.Material?
+): Part
+	local centre = if typeof(at) == "Vector3" then CFrame.new(at) else at
+	return Kit.block(parent, name, Vector3.one * size * 0.8, centre * ON_CORNER, color, material)
+end
+
 -- A cylinder standing on its end, `height` tall, centred on `at`.
 function Kit.post(
 	parent: Instance,

@@ -107,7 +107,7 @@ function Street.flowerBox(parent: Instance, frame: CFrame, x: number, y: number,
 	for i = 1, clumps do
 		local cx = x - width / 2 + (i - 0.5) * width / clumps
 		Kit.ball(parent, "Leaves", 1.1, Kit.place(frame, cx, y + 0.15, 0.75), Kit.LEAF)
-		Kit.ball(
+		Kit.dot(
 			parent,
 			"Flowers",
 			0.55,
@@ -122,7 +122,7 @@ function Street.stringLights(parent: Instance, from: Vector3, to: Vector3, sag: 
 	for i = 0, count do
 		local t = i / count
 		local at = from:Lerp(to, t) - Vector3.new(0, math.sin(t * math.pi) * sag, 0)
-		Kit.ball(parent, "StringLight", 0.45, at, if i % 2 == 0 then Kit.GLOW else Color3.fromRGB(240, 170, 100), NEON)
+		Kit.dot(parent, "StringLight", 0.45, at, if i % 2 == 0 then Kit.GLOW else Color3.fromRGB(240, 170, 100), NEON)
 	end
 end
 
@@ -171,7 +171,7 @@ function Street.bulbs(
 )
 	for i = 0, count - 1 do
 		local x = fromX + (toX - fromX) * i / (count - 1)
-		Kit.ball(parent, "Bulb", 0.4, Kit.place(frame, x, y, out), Kit.GLOW, NEON)
+		Kit.dot(parent, "Bulb", 0.4, Kit.place(frame, x, y, out), Kit.GLOW, NEON)
 	end
 end
 
