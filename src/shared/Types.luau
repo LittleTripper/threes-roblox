@@ -194,6 +194,7 @@ export type Profile = {
 	wearing: { [ItemKind]: string }, -- item id per kind; nothing for a kind means your own look
 	receipts: { string }, -- the last Robux purchases already paid out
 	daily: DailyRecord,
+	toured: boolean, -- has been shown (or has skipped) the first-visit tour
 }
 
 -- The daily reward: `day` is the last day claimed (days since 1970, UTC; 0 for never)

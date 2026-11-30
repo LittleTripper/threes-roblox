@@ -24,6 +24,7 @@ local ItemCard = require(script.ItemCard)
 local Purse = require(script.Purse)
 local ShopScreen = require(script.ShopScreen)
 local Showroom = require(script.Showroom)
+local Tour = require(script.Parent.Tour)
 local Sfx = require(script.Parent.Ui.Sfx)
 local Theme = require(script.Parent.Ui.Theme)
 
@@ -93,6 +94,7 @@ local atTable = source(player:GetAttribute("AtTable") == true)
 local covered = source(false) -- black over everything, for the camera's jump
 local rulesOpen = source(false)
 local CLAIMED_LINGER_SECONDS = 1.8
+local touring = source(false) -- the first-visit tour is playing
 local rewardsOpen = source(false)
 local musicOn = source(player:GetAttribute("MusicOff") ~= true)
 local deal = source(0) -- changes when the row of cards is dealt out again
@@ -359,10 +361,17 @@ end
 
 -- Once per visit, when the square has appeared and your profile has arrived: if today's
 -- reward is waiting, show it.
-local function offerDaily()
+-- On arrival: the tour for a first visit, then today's reward if it is waiting.
+local function arrive()
 	local waited = 0
 	while not (player:GetAttribute("IntroDone") and gotProfile) and waited < ARRIVAL_WAIT_SECONDS do
 		waited += task.wait(0.25)
+	end
+	if gotProfile and not profile().toured and not atTable() then
+		touring(true)
+		Tour.run()
+		touring(false)
+		WardrobeRemote:FireServer("toured") -- seen or skipped: either way, not shown again
 	end
 	task.wait(OFFER_AFTER_ARRIVAL_SECONDS)
 	if gotProfile and dailyWaiting() and not atTable() and not isOpen() and not rulesOpen() then
@@ -383,6 +392,7 @@ function Shop.start()
 			cards = cards,
 			focus = focus,
 			atTable = atTable,
+			touring = touring,
 			covered = covered,
 			rulesOpen = rulesOpen,
 			rewardsOpen = rewardsOpen,
@@ -429,7 +439,7 @@ function Shop.start()
 	end, player:WaitForChild("PlayerGui"))
 	task.spawn(watchStage)
 	WardrobeRemote:FireServer("sync")
-	task.spawn(offerDaily)
+	task.spawn(arrive)
 end
 
 return Shop

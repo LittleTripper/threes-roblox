@@ -411,6 +411,20 @@ return function(): Report
 		expect(second.claimDaily(player) == "claimed", "today's claim is remembered on the next visit")
 	end)
 
+	test("the first-visit tour is shown once: having seen it is remembered", function()
+		local store = pretendStore()
+		local first, player = freshData(store), pretendPlayer()
+		first.load(player)
+		expect(first.get(player).toured == false, "a new player has not seen it")
+		first.markToured(player)
+		expect(first.get(player).toured == true, "marked")
+		first.release(player)
+
+		local second = freshData(store)
+		second.load(player)
+		expect(second.get(player).toured == true, "still marked on the next visit")
+	end)
+
 	test("a stand-in profile cannot claim the daily reward", function()
 		local store = pretendStore()
 		store.getsToFail = 1000

@@ -12,6 +12,7 @@ local TEXT = "Play cards at THREES  ·  Dress up at WARDROBE"
 local SHOW_SECONDS = 9
 local INTRO_WAIT_SECONDS = 15 -- if the intro never reports, carry on anyway
 local FADE = TweenInfo.new(1.2)
+local TOUR_START_SECONDS = 2 -- long enough for a first-visit tour to have begun
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "ThreesWelcome"
@@ -37,6 +38,11 @@ local player = Players.LocalPlayer
 local waited = 0
 while not player:GetAttribute("IntroDone") and waited < INTRO_WAIT_SECONDS do
 	waited += task.wait(0.2)
+end
+-- a first visit gets the tour first; this line waits its turn
+task.wait(TOUR_START_SECONDS)
+while player:GetAttribute("TourActive") do
+	task.wait(0.2)
 end
 
 TweenService:Create(line, FADE, { TextTransparency = 0 }):Play()

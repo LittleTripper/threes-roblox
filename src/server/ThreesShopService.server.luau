@@ -45,7 +45,7 @@ PlayerData.onChanged(function(player: Player, profile: Profile, note: ProfileNot
 	dress(player)
 end)
 
--- Wardrobe(kind, a, b):  "buy", itemId  |  "wear", itemKind, itemId or nil  |  "daily"  |  "sync"
+-- Wardrobe(kind, a, b):  "buy", itemId  |  "wear", itemKind, itemId or nil  |  "daily"  |  "toured"  |  "sync"
 WardrobeRemote.OnServerEvent:Connect(function(player: Player, request: unknown, a: unknown, b: unknown)
 	local now = os.clock()
 	if now - (lastRequest[player] or 0) < MIN_REQUEST_GAP then
@@ -60,6 +60,8 @@ WardrobeRemote.OnServerEvent:Connect(function(player: Player, request: unknown, 
 		refused = PlayerData.wear(player, a, b :: string?)
 	elseif request == "daily" then
 		refused = PlayerData.claimDaily(player)
+	elseif request == "toured" then
+		PlayerData.markToured(player)
 	elseif request == "sync" then
 		local profile = PlayerData.get(player)
 		if profile then

@@ -67,7 +67,14 @@ local listeners: { (Player, Profile, ProfileNote?) -> () } = {}
 local store: Store? = nil
 
 local function fresh(): Profile
-	return { chips = Catalog.STARTING_CHIPS, owned = {}, wearing = {}, receipts = {}, daily = { day = 0, streak = 0 } }
+	return {
+		chips = Catalog.STARTING_CHIPS,
+		owned = {},
+		wearing = {},
+		receipts = {},
+		daily = { day = 0, streak = 0 },
+		toured = false,
+	}
 end
 
 -- Makes a profile out of whatever was stored, dropping anything that is not as expected.
@@ -111,6 +118,7 @@ local function clean(stored: unknown): Profile
 			}
 		end
 	end
+	profile.toured = data.toured == true
 	return profile
 end
 
@@ -164,8 +172,9 @@ local function adopt(session: Session, stored: unknown)
 		real.wearing[kind] = id
 	end
 	-- the same table stays in use, so nobody is left holding the stand-in
-	playing.chips, playing.owned, playing.wearing, playing.receipts, playing.daily =
-		real.chips, real.owned, real.wearing, real.receipts, real.daily
+	real.toured = real.toured or playing.toured -- a tour watched while waiting still counts
+	playing.chips, playing.owned, playing.wearing, playing.receipts, playing.daily, playing.toured =
+		real.chips, real.owned, real.wearing, real.receipts, real.daily, real.toured
 	session.version = storedVersion(stored)
 	session.saveable = true
 end
@@ -257,6 +266,7 @@ function PlayerData.save(player: Player): boolean
 		wearing = copy(profile.wearing),
 		receipts = copy(profile.receipts),
 		daily = copy(profile.daily),
+		toured = profile.toured,
 	}
 	local overtaken = false
 	local ok, problem = pcall(function()
@@ -315,6 +325,15 @@ function PlayerData.claimDaily(player: Player): string?
 	profile.chips += chips
 	tell(player, session, { earned = chips, daily = true })
 	return nil
+end
+
+-- Records that the player has been shown the first-visit tour, so it is not shown again.
+function PlayerData.markToured(player: Player)
+	local session = sessions[player]
+	if session and not session.profile.toured then
+		session.profile.toured = true
+		tell(player, session)
+	end
 end
 
 -- Buys an item with chips. Returns nil on success, or why not.

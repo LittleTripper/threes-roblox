@@ -54,6 +54,7 @@ export type Props = {
 	cards: () -> { ItemCard.Card },
 	focus: () -> Focus,
 	atTable: () -> boolean,
+	touring: () -> boolean, -- the first-visit tour has the screen
 	covered: () -> boolean,
 	rulesOpen: () -> boolean,
 	rewardsOpen: () -> boolean,
@@ -157,7 +158,7 @@ local function ShopScreen(props: Props): ScreenGui
 	end)
 
 	local function menuShown(): boolean
-		return not props.atTable() and not props.open()
+		return not props.atTable() and not props.open() and not props.touring()
 	end
 	local menuChange = 0
 	watch(menuShown, function(shown: boolean)
@@ -270,7 +271,7 @@ local function ShopScreen(props: Props): ScreenGui
 				deny = props.denied,
 				shown = function(): boolean
 					-- at a table the purse steps aside, and steps back in to show a payment
-					return not props.atTable() or justPaid()
+					return not props.touring() and (not props.atTable() or justPaid())
 				end,
 				enabled = menuShown,
 				onTap = props.onOpen,
