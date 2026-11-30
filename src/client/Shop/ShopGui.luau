@@ -106,6 +106,7 @@ gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 -- chips, top left under Roblox's own buttons
 local purse = button(gui, UDim2.fromOffset(150, 42), UDim2.fromOffset(16, 62), PANEL)
+purse.Name = "Purse"
 purse.BackgroundTransparency = 0.2
 corner(purse, 21)
 stroke(purse, GOLD, 1.5).Transparency = 0.3
@@ -138,19 +139,24 @@ fade.Parent = gui
 -- everything below only shows while the shop is open
 local openLayer = Instance.new("Frame")
 openLayer.Size = UDim2.fromScale(1, 1)
+openLayer.Name = "Open"
 openLayer.BackgroundTransparency = 1
 openLayer.Visible = false
 openLayer.Parent = gui
 
-local title = label(openLayer, "", SERIF, CREAM, UDim2.new(0.6, 0, 0, 46), UDim2.new(0.2, 0, 0, 64))
+-- what you are looking at: just above the panel, on the right, over the button it explains
+local title = label(openLayer, "", SERIF, CREAM, UDim2.fromOffset(300, 40), UDim2.new(1, -316, 1, -PANEL_HEIGHT - 74))
+title.TextXAlignment = Enum.TextXAlignment.Right
 title.TextStrokeTransparency = 0.5
-local subtitle = label(openLayer, "", SANS, GOLD, UDim2.new(0.6, 0, 0, 18), UDim2.new(0.2, 0, 0, 112))
+local subtitle = label(openLayer, "", SANS, GOLD, UDim2.fromOffset(300, 16), UDim2.new(1, -316, 1, -PANEL_HEIGHT - 30))
+subtitle.TextXAlignment = Enum.TextXAlignment.Right
 
 local close = button(openLayer, UDim2.fromOffset(46, 46), UDim2.new(1, -62, 0, 60), PANEL)
+close.Name = "Close"
 close.BackgroundTransparency = 0.2
 corner(close, 23)
 stroke(close, GOLD, 1.5).Transparency = 0.3
-label(close, "✕", SANS, CREAM, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.25, 0.25))
+label(close, "X", SANS, CREAM, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.25, 0.25))
 springy(close, function()
 	if ShopGui.onClose then
 		ShopGui.onClose()
@@ -160,6 +166,7 @@ end)
 local panel = Instance.new("Frame")
 panel.Size = UDim2.new(1, 0, 0, PANEL_HEIGHT)
 panel.Position = UDim2.new(0, 0, 1, 0)
+panel.Name = "Panel"
 panel.BackgroundColor3 = PANEL
 panel.BackgroundTransparency = 0.12
 panel.BorderSizePixel = 0
@@ -174,16 +181,19 @@ panelEdge.Parent = panel
 local tabRow = Instance.new("Frame")
 tabRow.Size = UDim2.new(1, -32, 0, 36)
 tabRow.Position = UDim2.fromOffset(16, 10)
+tabRow.Name = "Tabs"
 tabRow.BackgroundTransparency = 1
 tabRow.Parent = panel
 local tabLayout = Instance.new("UIListLayout")
 tabLayout.FillDirection = Enum.FillDirection.Horizontal
 tabLayout.Padding = UDim.new(0, 8)
+tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
 tabLayout.Parent = tabRow
 
 local cardRow = Instance.new("ScrollingFrame")
 cardRow.Size = UDim2.new(1, -230, 0, 128)
 cardRow.Position = UDim2.fromOffset(16, 56)
+cardRow.Name = "Cards"
 cardRow.BackgroundTransparency = 1
 cardRow.BorderSizePixel = 0
 cardRow.ScrollBarThickness = 3
@@ -195,6 +205,7 @@ cardRow.Parent = panel
 local cardLayout = Instance.new("UIListLayout")
 cardLayout.FillDirection = Enum.FillDirection.Horizontal
 cardLayout.Padding = UDim.new(0, 10)
+cardLayout.SortOrder = Enum.SortOrder.LayoutOrder
 cardLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 cardLayout.Parent = cardRow
 local cardPadding = Instance.new("UIPadding")
@@ -203,6 +214,7 @@ cardPadding.PaddingRight = UDim.new(0, 3)
 cardPadding.Parent = cardRow
 
 local action = button(panel, UDim2.fromOffset(186, 64), UDim2.new(1, -202, 0, 88), GOLD)
+action.Name = "Action"
 corner(action, 14)
 local actionText = label(action, "", SANS, WINE, UDim2.new(1, -24, 0, 26), UDim2.fromOffset(12, 19))
 springy(action, function()
@@ -270,8 +282,10 @@ function ShopGui.setCanOpen(canOpen: boolean)
 end
 
 function ShopGui.setTabs(tabs: { { key: string, text: string } })
-	for _, tab in ipairs(tabs) do
+	for order, tab in ipairs(tabs) do
 		local item = button(tabRow, UDim2.fromOffset(132, 36), UDim2.new(), WINE)
+		item.Name = "Tab_" .. tab.key
+		item.LayoutOrder = order
 		corner(item, 18)
 		label(item, tab.text, SANS, CREAM, UDim2.new(1, -24, 0, 14), UDim2.fromOffset(12, 11))
 		springy(item, function()
@@ -299,8 +313,10 @@ function ShopGui.setCards(cards: { Card })
 		old:Destroy()
 	end
 	table.clear(cardButtons)
-	for _, card in ipairs(cards) do
+	for order, card in ipairs(cards) do
 		local item = button(cardRow, UDim2.fromOffset(132, 118), UDim2.new(), WINE)
+		item.Name = "Card_" .. card.id
+		item.LayoutOrder = order
 		corner(item, 12)
 		local edge = stroke(item, GOLD, 2)
 		edge.Name = "Edge"

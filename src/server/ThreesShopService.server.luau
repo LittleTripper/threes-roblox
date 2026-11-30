@@ -11,6 +11,7 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local shared = ReplicatedStorage:WaitForChild("Threes")
 local Catalog = require(shared.Catalog)
@@ -26,6 +27,7 @@ local remotes = shared:WaitForChild("Remotes")
 local WardrobeRemote = remotes:WaitForChild("Wardrobe") :: RemoteEvent
 local ProfileRemote = remotes:WaitForChild("Profile") :: RemoteEvent
 
+local STUDIO_TEST_CHIPS = 2000 -- test sessions in Studio start rich so the shop can be tried
 local MIN_REQUEST_GAP = 0.2 -- seconds; faster requests from one player are dropped
 
 local lastRequest: { [Player]: number } = {}
@@ -93,6 +95,9 @@ local function welcome(player: Player)
 		end
 	end)
 	PlayerData.load(player)
+	if RunService:IsStudio() then
+		PlayerData.addChips(player, STUDIO_TEST_CHIPS, nil)
+	end
 end
 
 Players.PlayerAdded:Connect(welcome)

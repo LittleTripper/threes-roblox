@@ -86,6 +86,9 @@ local function standMannequin(): Model?
 			descendant.CanCollide = false
 			descendant.CanQuery = false
 			descendant.LocalTransparencyModifier = 0
+			if descendant.Name == "ThreesAura" then
+				descendant.Transparency = 1 -- the aura's unseen box stays unseen
+			end
 		elseif descendant:IsA("LuaSourceContainer") or descendant:IsA("Sound") then
 			descendant:Destroy()
 		end
@@ -109,7 +112,7 @@ end
 local function nameOver(model: Model, text: string)
 	local label = Instance.new("BillboardGui")
 	label.Name = "ShopName"
-	label.Size = UDim2.fromScale(7, 1.3)
+	label.Size = UDim2.fromScale(5.5, 1)
 	label.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y / 2 + 1.4, 0)
 	label.Adornee = model
 	label.LightInfluence = 0
@@ -177,19 +180,22 @@ function Showroom.showKind(kind: Types.ItemKind)
 	if not platform then
 		return
 	end
+	for _, label in ipairs(labels) do
+		label.Enabled = kind == Catalog.CHARACTER
+	end
 	if kind == Catalog.CHARACTER then
 		clearMannequin()
 		-- all four plinths at once
 		local first, last = animalFor(Catalog.ofKind(kind)[1]), animalFor(Catalog.ofKind(kind)[4])
 		if first and last then
 			local middle = (first:GetPivot().Position + last:GetPivot().Position) / 2
-			goal = viewOf(middle + Vector3.new(0, 3, 0), 17, 2.5, 0)
+			goal = viewOf(middle + Vector3.new(0, 0.6, 0), 17, 3.4, 0)
 		end
 	else
 		if not mannequin then
 			standMannequin()
 		end
-		goal = viewOf(platform.Position + Vector3.new(0, 3.6, 0), 11, 1.2, 2.5)
+		goal = viewOf(platform.Position + Vector3.new(0, 2.6, 0), 13.5, 1.8, 2.5)
 	end
 end
 
@@ -198,7 +204,7 @@ function Showroom.showItem(item: Item, wearing: { [string]: string })
 	if item.kind == Catalog.CHARACTER then
 		local animal = animalFor(item)
 		if animal then
-			goal = viewOf(animal:GetPivot().Position + Vector3.new(0, 3.2, 0), 9, 1, 1.2)
+			goal = viewOf(animal:GetPivot().Position + Vector3.new(0, 1.8, 0), 13, 1.8, 1.4)
 		end
 		return
 	end

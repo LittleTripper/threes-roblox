@@ -114,10 +114,22 @@ function Looks.setAura(character: Model, id: string?)
 	if not aura or not anchor then
 		return
 	end
-	local holder = Instance.new("Attachment")
+	-- an unseen box round the body: the particles are born anywhere inside it
+	local holder = Instance.new("Part")
 	holder.Name = AURA_NAME
-	holder.Position = Vector3.new(0, -0.6, 0)
-	holder.Parent = anchor
+	holder.Size = Vector3.new(4, 5.6, 4)
+	holder.CFrame = anchor.CFrame
+	holder.Transparency = 1
+	holder.CanCollide = false
+	holder.CanTouch = false
+	holder.CanQuery = false
+	holder.Massless = true
+	holder.Anchored = anchor.Anchored
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = anchor
+	weld.Part1 = holder
+	weld.Parent = holder
+	holder.Parent = character
 
 	local particles = Instance.new("ParticleEmitter")
 	particles.Texture = aura.texture
@@ -141,7 +153,7 @@ function Looks.setAura(character: Model, id: string?)
 	particles.Acceleration = Vector3.new(0, aura.rise, 0)
 	particles.Rotation = NumberRange.new(0, 360)
 	particles.RotSpeed = NumberRange.new(-40, 40)
-	particles.Shape = Enum.ParticleEmitterShape.Sphere
+	particles.Shape = Enum.ParticleEmitterShape.Box
 	particles.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 	particles.LockedToPart = false
 	particles.Parent = holder
@@ -284,7 +296,7 @@ end
 -- Hides a whole character (a toy animal is sitting in for it), or shows it again.
 function Looks.setHidden(character: Model, hidden: boolean)
 	for _, descendant in ipairs(character:GetDescendants()) do
-		if descendant:IsA("BasePart") then
+		if descendant:IsA("BasePart") and descendant.Name ~= AURA_NAME then
 			setTransparency(descendant, hidden, descendant.Transparency)
 		elseif descendant:IsA("Decal") then
 			setTransparency(descendant, hidden, descendant.Transparency)

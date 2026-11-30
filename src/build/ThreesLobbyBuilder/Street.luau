@@ -17,7 +17,7 @@ local Street = {}
 local WOOD = Enum.Material.Wood
 local METAL = Enum.Material.Metal
 local NEON = Enum.Material.Neon
-local WINDOW_GLOW = Color3.fromRGB(226, 158, 84)
+local WINDOW_GLOW = Color3.fromRGB(150, 96, 48) -- neon: kept dim so windows glow without glaring
 local WATER = Color3.fromRGB(70, 150, 190)
 local DEPTH = 8 -- how far a house front reaches back from the square
 
