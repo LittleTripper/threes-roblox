@@ -65,6 +65,7 @@ local function showPlay(event: GameEvent)
 end
 
 local function showBurn(event: GameEvent)
+	Effects.cue("clear")
 	local target = Scene.pileTopPosition()
 	if event.reason == "ten" then
 		Effects.lightning(target)
@@ -147,6 +148,7 @@ local function showTakeUps(event: GameEvent)
 end
 
 local function showWin(event: GameEvent)
+	Effects.cue("win")
 	Effects.shockwave(Scene.pileTopPosition(), CardFactory.GOLD)
 	-- the winner's own win moment, if they wear one (the server names it on the table)
 	local tableModel, effects = Scene.tableModel, Scene.fxFolder

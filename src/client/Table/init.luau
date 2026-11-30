@@ -61,6 +61,8 @@ local SPREAD = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Ou
 
 local Table = {}
 
+local wasYourTurn = false -- so the turn cue sounds once, when the turn comes round to you
+
 -- Taps, reported to whoever owns the game state. `where` says what in the hand was hit:
 -- "hand" a stack with a card to pull, "staged" a pulled-out card, "spent" a stack with
 -- nothing left to pull, "slot" a card in your saved row during setup.
@@ -166,6 +168,11 @@ function Table.sync(view: View, names: { string })
 	local playing = view.phase == "play"
 	local yourMove = view.phase == "setup" or (playing and view.turn == you)
 	Seat.setAttention(if yourMove then Seat.ON_YOUR_MOVE else Seat.SITTING_BACK)
+	local yourTurn = playing and view.turn == you
+	if yourTurn and not wasYourTurn then
+		Effects.cue("yourTurn")
+	end
+	wasYourTurn = yourTurn
 	TableCards.clear()
 
 	if view.drawCount > 0 then

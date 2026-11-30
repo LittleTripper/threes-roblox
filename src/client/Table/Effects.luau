@@ -65,6 +65,33 @@ local function ghost(size: Vector3): Part
 	return part
 end
 
+-- Short cues from Roblox's own built-in sounds (nothing to upload).
+local CUES: { [string]: { id: string, volume: number } } = {
+	yourTurn = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.18 },
+	clear = { id = "rbxasset://sounds/swoosh.wav", volume = 0.4 },
+	win = { id = "rbxasset://sounds/victory.wav", volume = 0.35 },
+}
+local cues: { [string]: Sound } = {}
+
+-- Plays a named cue: "yourTurn", "clear" or "win".
+function Effects.cue(name: string)
+	local cue = CUES[name]
+	if not cue then
+		return
+	end
+	local sound = cues[name]
+	if not sound then
+		local created = Instance.new("Sound")
+		created.Name = "ThreesCue_" .. name
+		created.SoundId = cue.id
+		created.Volume = cue.volume
+		created.Parent = SoundService
+		cues[name] = created
+		sound = created
+	end
+	sound:Play()
+end
+
 local function cardSoundTemplate(): Sound
 	local existing = cardSound
 	if existing then
