@@ -320,6 +320,7 @@ end
 
 -- Your hand lies face-up on the table in front of you, in a shallow arc along
 -- the table's edge. A selected card lifts and tips up toward you.
+local SPRING_STEP = 1 / 240 -- longest slice the hand springs are integrated over
 local HAND_ARC_SMALL = 1.3 -- radians the fan may span with a few cards
 local HAND_ARC_LARGE = 1.7 -- and with a big hand, so each card keeps a strip you can hit
 local HAND_STEP_MAX = 0.35
@@ -491,9 +492,13 @@ local function addShadow(entry)
 end
 
 local function stepHand(dt)
-	dt = math.min(dt or 1 / 60, 1 / 20)
+	dt = math.min(dt or 1 / 60, 1 / 15)
 	local now = os.clock()
 	local STIFFNESS, DAMPING = 420, 30 -- quick, with one small overshoot
+	-- A stiff spring stepped once per frame blows up when a frame runs long, so the
+	-- frame is cut into steps short enough to stay stable at any frame rate.
+	local steps = math.max(1, math.ceil(dt / SPRING_STEP))
+	local h = dt / steps
 	local base = seatFrame(you).Position
 	local tableY = base.Y + 0.02
 	local halfLength = Layout.CARD_SIZE.X / 2
@@ -517,8 +522,10 @@ local function stepHand(dt)
 		end
 		local gap = Vector3.new(goalPosition.X - position.X, 0, goalPosition.Z - position.Z).Magnitude
 		goalPosition += Vector3.new(0, math.min(gap * 0.32, 1.4), 0)
-		velocity += ((goalPosition - position) * STIFFNESS - velocity * DAMPING) * dt
-		position += velocity * dt
+		for _ = 1, steps do
+			velocity += ((goalPosition - position) * STIFFNESS - velocity * DAMPING) * h
+			position += velocity * h
+		end
 		local goalRotation = goal.Rotation
 		if now < entry.shakeUntil then
 			goalRotation = goalRotation * CFrame.Angles(0, math.sin(now * 60) * 0.12, 0)
@@ -1223,10 +1230,20 @@ function TableView.enter(model, yourSeat)
 		-- on your move you lean in over your cards; otherwise you sit back at eye level
 		local lean = math.clamp(look.Y, 0, 1)
 		local forward = baseCamera.LookVector * Vector3.new(1, 0, 1)
-		local cf = CFrame.new(baseCamera.Position + Vector3.new(0, 1.5 * lean, 0) + forward.Unit * 1.6 * lean)
+		local eye = baseCamera.Position + Vector3.new(0, 1.5 * lean, 0) + forward.Unit * 1.6 * lean
+		-- Tip the view down far enough that the near edge of your hand is on screen,
+		-- whatever the window's shape: just inside the frame while you wait, with room
+		-- to spare on your move.
+		local nearEdge = (seatFrame(you) * CFrame.new(0, 0, HAND_ROW + Layout.CARD_SIZE.X / 2)).Position - eye
+		local edgeDown = math.atan2(-nearEdge.Y, Vector3.new(nearEdge.X, 0, nearEdge.Z).Magnitude)
+		local baseDown = -math.asin(baseCamera.LookVector.Y)
+		local halfView = math.rad(camera.FieldOfView) / 2
+		local margin = (0.06 + 0.2 * lean) * halfView
+		local tip = math.clamp(edgeDown - halfView + margin - baseDown, 0, math.rad(50))
+		local cf = CFrame.new(eye)
 			* CFrame.Angles(0, -look.X * math.rad(24), 0)
 			* baseCamera.Rotation
-			* CFrame.Angles(-look.Y * math.rad(look.Y > 0 and 24 or 9), 0, 0)
+			* CFrame.Angles(-tip, 0, 0)
 			* CFrame.Angles(math.sin(now * 0.9) * 0.004, math.sin(now * 0.6) * 0.005, 0)
 		if now < shakeUntil then
 			cf = cf * CFrame.new((math.random() - 0.5) * shakeAmount, (math.random() - 0.5) * shakeAmount, 0)
