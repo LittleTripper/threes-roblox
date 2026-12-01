@@ -151,6 +151,7 @@ export type SeatInfo = {
 	isBot: boolean,
 	empty: boolean, -- nobody there, and nobody playing for them
 	ready: boolean,
+	vip: boolean?, -- the player there holds the VIP pass: their name is shown in gold
 }
 
 -- Server -> client, on the State remote: State(view, events, names, meta)

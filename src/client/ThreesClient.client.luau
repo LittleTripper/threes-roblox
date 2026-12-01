@@ -337,6 +337,7 @@ local function show(update: Update)
 	end
 	Hud.setVisible(true)
 	names = update.names or names
+	TableView.showVips(meta.seats or {})
 
 	local newView = update.view
 	if not newView then

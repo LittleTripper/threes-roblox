@@ -402,6 +402,16 @@ function Table.play(event: GameEvent)
 end
 
 -- Seat p's animal reacts (see Table/Emotes).
+-- Shows which seats hold VIPs: their names are written in gold.
+function Table.showVips(seats: { SeatInfo })
+	if not Scene.entered then
+		return
+	end
+	for p, seat in ipairs(seats) do
+		Plates.gild(p, seat.vip == true)
+	end
+end
+
 -- Every animal at the table except seat p reacts.
 function Table.reactOthers(p: number, emote: Animals.Emote)
 	if not Scene.entered then

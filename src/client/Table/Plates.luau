@@ -55,7 +55,7 @@ function Plates.build()
 			name.BackgroundTransparency = 1
 			name.Font = Enum.Font.GothamBold
 			name.TextScaled = true
-			name.TextColor3 = Color3.new(1, 1, 1)
+			name.TextColor3 = Color3.new(1, 1, 1) -- see Plates.gild
 			name.Size = UDim2.fromScale(0.9, 0.76)
 			name.Position = UDim2.fromScale(0.05, 0.12)
 			name.Text = ""
@@ -63,6 +63,17 @@ function Plates.build()
 			back.Parent = root
 			plates[p] = { back = back, name = name }
 		end
+	end
+end
+
+local PLAIN = Color3.new(1, 1, 1)
+local GOLD = Color3.fromRGB(244, 208, 116)
+
+-- Writes seat p's name in gold (a VIP) or in white.
+function Plates.gild(p: number, gold: boolean)
+	local plate = plates[p]
+	if plate then
+		plate.name.TextColor3 = if gold then GOLD else PLAIN
 	end
 end
 

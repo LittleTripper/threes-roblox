@@ -79,6 +79,7 @@ function Seating.describeSeats(T: GameTable): ({ SeatInfo }, { string })
 			isBot = seat.player == nil,
 			empty = empty,
 			ready = seat.ready,
+			vip = seat.player ~= nil and seat.player:GetAttribute("Vip") == true,
 		}
 	end
 	return list, names
