@@ -15,6 +15,12 @@
 		lean     a lean in over the table    somebody is turning a face-down card
 		talk     a bob of the head           the animal is speaking (practice game)
 		worry    a start and a look round    somebody else is down to their last card
+
+	And two small things an animal does by itself now and then, so nobody sits still as
+	a statue between turns (Emotes.fidget picks one):
+
+		cards    a look down at its own cards, lifting them a little
+		shift    a settle in the chair, side to side
 ]]
 
 local AnimalRig = require(script.Parent.Parent.AnimalRig)
@@ -104,6 +110,30 @@ local MOVES: { [Emote]: (u: number) -> Pose } = {
 -- One emote ready to play: how long it lasts, and what it adds to the resting pose when
 -- it is `u` of the way through (0 to 1).
 export type Move = { seconds: number, pose: (u: number) -> Pose }
+
+-- The small things an animal does by itself between turns. They are not reactions, so
+-- they are not in the list above and nothing can ask for one by name.
+local function readCards(u: number): Pose
+	-- holds the look for the middle of the move, so it reads as reading the cards
+	local s = math.clamp(math.sin(u * math.pi) * 1.6, 0, 1)
+	return { pitch = -0.32 * s, armL = math.rad(16) * s, armR = math.rad(12) * s, lean = math.rad(3) * s }
+end
+
+local function settle(u: number): Pose
+	local s = swell(u)
+	return { tilt = math.rad(5) * math.sin(u * TAU) * s, lift = 0.05 * s, lean = math.rad(-2) * s }
+end
+
+-- Reading the cards is the commoner one.
+local FIDGETS: { Move } = {
+	{ seconds = 2.4, pose = readCards },
+	{ seconds = 2.4, pose = readCards },
+	{ seconds = 1.9, pose = settle },
+}
+
+function Emotes.fidget(): Move
+	return FIDGETS[math.random(#FIDGETS)]
+end
 
 function Emotes.move(emote: Emote): Move
 	return { seconds = SECONDS[emote], pose = MOVES[emote] }

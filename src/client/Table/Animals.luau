@@ -21,6 +21,7 @@ local TOWARD_YOU = 0.32 -- part of every look that stays turned to your seat, so
 local ARM_SECONDS = 0.45
 local ARM_SWING = math.rad(58)
 local BLINK_SECONDS = 0.12
+local FIDGET_EVERY = NumberRange.new(7, 19) -- seconds between the small things an animal does by itself
 
 export type Emote = Emotes.Emote
 
@@ -34,6 +35,7 @@ type Animal = {
 	emoteAt: number,
 	blinkUntil: number,
 	nextBlink: number,
+	nextFidget: number, -- when it next does some small thing by itself
 	seed: number,
 }
 
@@ -68,6 +70,7 @@ local function find(p: number): Animal?
 		emoteAt = 0,
 		blinkUntil = 0,
 		nextBlink = os.clock() + 1 + math.random() * 4,
+		nextFidget = os.clock() + FIDGET_EVERY.Min + math.random() * (FIDGET_EVERY.Max - FIDGET_EVERY.Min),
 		seed = math.random() * 10,
 	}
 	animals[p] = animal
@@ -154,6 +157,14 @@ function Animals.step(dt: number, yourEye: Vector3)
 			animal.yaw += (goalYaw - animal.yaw) * follow
 			animal.pitch += (goalPitch - animal.pitch) * follow
 			animal.arm = math.max(0, animal.arm - dt / ARM_SECONDS)
+
+			-- left alone long enough, it does some small thing by itself; a reaction resets the wait
+			if animal.emote then
+				animal.nextFidget = now + FIDGET_EVERY.Min + math.random() * (FIDGET_EVERY.Max - FIDGET_EVERY.Min)
+			elseif now > animal.nextFidget then
+				animal.emote = Emotes.fidget()
+				animal.emoteAt = 0
+			end
 
 			-- the reaction now playing, if any, is added to the resting pose
 			local react: AnimalRig.Pose = {}
