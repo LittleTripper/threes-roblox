@@ -2,7 +2,8 @@
 --[[
 	Shelf — what the Roblox catalogue has for one category of the outfit shop.
 
-		local items = Shelf.load("hats", 2)   -- yields; everything found up to page 2
+		local items = Shelf.load("hats", 17)          -- yields; at least 17 items if there are that many
+		local found = Shelf.load("search:top hat", 9) -- the same for something typed in
 
 	The catalogue is asked a page at a time and everything it has answered is kept for
 	the visit, so walking back and forth along a shelf never asks twice.
@@ -25,13 +26,43 @@ local Shelf = {}
 
 local stocks: { [string]: Stock } = {}
 
-local function categoryOf(key: string): OutfitList.Category?
+local SEARCH = "search:" -- a key that starts with this is a search for the words after it
+
+-- Every kind of item the shop carries, for a search across all the shelves.
+local function everything(): { Enum.AvatarAssetType }
+	local all: { Enum.AvatarAssetType } = {}
+	for _, category in ipairs(OutfitList.categories) do
+		for _, assetType in ipairs(category.assetTypes) do
+			table.insert(all, assetType)
+		end
+	end
+	return all
+end
+
+-- What to ask the catalogue for a key: a shelf's kinds, most favourited first, or a
+-- search's words across every kind, best match first.
+local function paramsFor(key: string): CatalogSearchParams?
+	local params = CatalogSearchParams.new()
+	params.MaxPrice = OutfitList.DEAREST
+	if string.sub(key, 1, #SEARCH) == SEARCH then
+		params.SearchKeyword = string.sub(key, #SEARCH + 1)
+		params.AssetTypes = everything()
+		params.SortType = Enum.CatalogSortType.Relevance
+		return params
+	end
 	for _, category in ipairs(OutfitList.categories) do
 		if category.key == key then
-			return category
+			params.AssetTypes = category.assetTypes
+			params.SortType = Enum.CatalogSortType.MostFavorited
+			return params
 		end
 	end
 	return nil
+end
+
+-- The key for a search for these words.
+function Shelf.searchKey(words: string): string
+	return SEARCH .. words
 end
 
 -- One catalogue answer, tidied: only single items with a known price.
@@ -50,12 +81,8 @@ local function take(stock: Stock, page: { any })
 	end
 end
 
-local function open(category: OutfitList.Category): Stock
+local function open(params: CatalogSearchParams): Stock
 	local stock: Stock = { items = {}, pages = nil, read = 0 }
-	local params = CatalogSearchParams.new()
-	params.AssetTypes = category.assetTypes
-	params.SortType = Enum.CatalogSortType.MostFavorited
-	params.MaxPrice = OutfitList.DEAREST
 	local ok, pages = pcall(function()
 		return AvatarEditorService:SearchCatalog(params)
 	end)
@@ -73,12 +100,12 @@ end
 -- Everything on a shelf once at least `count` items are known (or the catalogue has no
 -- more). Yields while the catalogue answers. An empty list means it could not be reached.
 function Shelf.load(key: string, count: number): { Item }
-	local category = categoryOf(key)
-	if not category then
+	local kept = stocks[key]
+	local params = if kept then nil else paramsFor(key)
+	if not kept and not params then
 		return {}
 	end
-	local kept = stocks[key]
-	local stock: Stock = kept or open(category)
+	local stock: Stock = kept or open(params :: CatalogSearchParams)
 	if not kept and stock.read > 0 then
 		stocks[key] = stock -- a failed first ask is not kept, so it is tried again
 	end

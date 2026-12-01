@@ -48,6 +48,9 @@ local more = source(false) -- the catalogue may have more of this shelf
 local loading = source(false)
 local selected = source(nil :: Item?)
 local worn = source({} :: { [number]: boolean })
+local owned = source({} :: { [number]: boolean })
+local askedOwned: { [number]: boolean } = {} -- ids the server has already been asked about
+local MOST_WORDS = 50 -- letters of a search that are sent to the catalogue
 local mounted = false
 local asked = 0 -- changes with every fetch, so a slow answer for an old shelf is dropped
 
@@ -91,6 +94,17 @@ local function show(wanted: number)
 		local last = math.max(1, math.ceil(#items / PER_PAGE))
 		page(math.min(wanted, last))
 		loading(false)
+		-- find out which of the items now on show are already yours
+		local ask: { number } = {}
+		for _, item in ipairs(pageItems()) do
+			if not askedOwned[item.id] then
+				askedOwned[item.id] = true
+				table.insert(ask, item.id)
+			end
+		end
+		if #ask > 0 then
+			OutfitRemote:FireServer("owned", ask)
+		end
 	end)
 end
 
@@ -143,6 +157,17 @@ local function mount()
 	mounted = true
 	player:GetAttributeChangedSignal(WORN_ATTRIBUTE):Connect(readWorn)
 	readWorn()
+	OutfitRemote.OnClientEvent:Connect(function(what: unknown, ids: unknown)
+		if what == "owned" and typeof(ids) == "table" then
+			local now = table.clone(owned())
+			for _, id in ipairs(ids :: { unknown }) do
+				if typeof(id) == "number" then
+					now[id] = true
+				end
+			end
+			owned(now)
+		end
+	end)
 	-- sitting down at a card table shuts the shop: the table needs the camera
 	player:GetAttributeChangedSignal("AtTable"):Connect(function()
 		if player:GetAttribute("AtTable") then
@@ -159,6 +184,18 @@ local function mount()
 			loading = loading,
 			selected = selected,
 			worn = worn,
+			owned = owned,
+			onSearch = function(words: string)
+				local trimmed = string.sub((string.gsub(words, "^%s*(.-)%s*$", "%1")), 1, MOST_WORDS)
+				if trimmed ~= "" then
+					Sfx.play("tab")
+					shelf(Shelf.searchKey(trimmed))
+					selected(nil)
+					known({})
+					page(1)
+					show(1)
+				end
+			end,
 			onShelf = function(key: string)
 				if key ~= shelf() then
 					Sfx.play("tab")

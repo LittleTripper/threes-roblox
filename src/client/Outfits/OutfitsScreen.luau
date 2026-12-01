@@ -22,6 +22,7 @@ local Theme = require(script.Parent.Parent.Ui.Theme)
 local fit = require(script.Parent.Parent.Ui.fit)
 local watch = require(script.Parent.Parent.Ui.watch)
 
+local action = Vide.action
 local create = Vide.create
 
 type Item = Shelf.Item
@@ -43,7 +44,9 @@ export type Props = {
 	loading: () -> boolean,
 	selected: () -> Item?,
 	worn: () -> { [number]: boolean },
+	owned: () -> { [number]: boolean }, -- items you already have on your Roblox account
 	onShelf: (key: string) -> (),
+	onSearch: (words: string) -> (),
 	onPick: (item: Item) -> (),
 	onPage: (step: number) -> (),
 	onTry: () -> (),
@@ -67,6 +70,10 @@ local function Tile(props: Props, index: number): Instance
 	local function isWorn(): boolean
 		local mine = item()
 		return mine ~= nil and props.worn()[mine.id] == true
+	end
+	local function isOwned(): boolean
+		local mine = item()
+		return mine ~= nil and props.owned()[mine.id] == true
 	end
 	local column, row = (index - 1) % COLUMNS, (index - 1) // COLUMNS
 	return create("TextButton")({
@@ -132,11 +139,11 @@ local function Tile(props: Props, index: number): Instance
 			FontFace = Theme.sans,
 			Text = function(): string
 				local mine = item()
-				return if isWorn() then "WEARING" elseif mine then priceOf(mine) else ""
+				return if isWorn() then "WEARING" elseif isOwned() then "OWNED" elseif mine then priceOf(mine) else ""
 			end,
 			TextSize = 12,
 			TextColor3 = function(): Color3
-				return if isWorn() then Theme.good else Theme.gold
+				return if isWorn() then Theme.good elseif isOwned() then Theme.muted else Theme.gold
 			end,
 		}),
 	})
@@ -155,6 +162,10 @@ local function OutfitsScreen(props: Props): ScreenGui
 	local function pickedWorn(): boolean
 		local item = picked()
 		return item ~= nil and props.worn()[item.id] == true
+	end
+	local function pickedOwned(): boolean
+		local item = picked()
+		return item ~= nil and props.owned()[item.id] == true
 	end
 	local function anyWorn(): boolean
 		return next(props.worn()) ~= nil
@@ -236,16 +247,36 @@ local function OutfitsScreen(props: Props): ScreenGui
 					TextColor3 = Theme.gold,
 					TextXAlignment = Enum.TextXAlignment.Left,
 				}),
-				create("TextLabel")({
-					Name = "About",
-					Position = UDim2.fromOffset(170, 20),
-					Size = UDim2.fromOffset(WIDTH - 250, 24),
-					BackgroundTransparency = 1,
+				create("TextBox")({
+					Name = "Search",
+					Position = UDim2.fromOffset(168, 13),
+					Size = UDim2.fromOffset(WIDTH - 168 - 66, 34),
+					BackgroundColor3 = Theme.wineDeep,
 					FontFace = Theme.sansLight,
-					Text = "Try anything on. Buy it to keep it.",
-					TextSize = 13,
-					TextColor3 = Theme.muted,
+					PlaceholderText = "Search for anything to try on",
+					PlaceholderColor3 = Theme.muted,
+					Text = "",
+					TextSize = 14,
+					TextColor3 = Theme.cream,
 					TextXAlignment = Enum.TextXAlignment.Left,
+					ClearTextOnFocus = false,
+					action(function(box: Instance)
+						if box:IsA("TextBox") then
+							box.FocusLost:Connect(function(entered: boolean)
+								if entered then
+									props.onSearch(box.Text)
+								end
+							end)
+						end
+					end),
+					create("UICorner")({ CornerRadius = UDim.new(0, 10) }),
+					create("UIStroke")({
+						Color = Theme.gold,
+						Thickness = 1,
+						Transparency = 0.5,
+						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+					}),
+					create("UIPadding")({ PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
 				}),
 				Button({
 					name = "Close",
@@ -276,7 +307,7 @@ local function OutfitsScreen(props: Props): ScreenGui
 					Text = function(): string
 						return if props.loading()
 							then "Fetching the shelf."
-							else "The catalogue did not answer. Try another shelf."
+							else "Nothing was found. Try another shelf."
 					end,
 					TextSize = 15,
 					TextColor3 = Theme.muted,
@@ -373,6 +404,7 @@ local function OutfitsScreen(props: Props): ScreenGui
 						local item = picked()
 						return if not item
 							then "BUY"
+							elseif pickedOwned() then "OWNED"
 							elseif item.price <= 0 then "GET · FREE"
 							else "BUY · " .. priceOf(item)
 					end,
@@ -384,7 +416,7 @@ local function OutfitsScreen(props: Props): ScreenGui
 						return Theme.inkOnGold
 					end,
 					enabled = function(): boolean
-						return picked() ~= nil
+						return picked() ~= nil and not pickedOwned()
 					end,
 					onTap = props.onBuy,
 				}),

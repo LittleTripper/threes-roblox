@@ -7,6 +7,10 @@
 		"off", id   take it off again
 		"reset"     back to the avatar the player arrived in
 		"buy", id   ask Roblox to offer the item for sale (Roblox's own prompt)
+		"owned", { id, ... }   which of these the player already owns
+
+	and back to the client, Outfit("owned", { id, ... }): ids the player owns (asked
+	about, or just bought).
 
 	The client only ever sends a catalogue id. Whether it is a kind of item the shop
 	carries is checked here against the catalogue itself, so nobody can be made to wear
@@ -25,6 +29,7 @@ local OutfitRemote = shared:WaitForChild("Remotes"):WaitForChild("Outfit") :: Re
 
 local MIN_REQUEST_GAP = 0.3 -- seconds; faster requests from one player are dropped
 local WORN_ATTRIBUTE = "OutfitWorn" -- on the Player: the ids being tried on, comma-separated
+local MOST_ASKED = 12 -- ids one "owned" request may ask about
 
 type Fitting = {
 	wear: OutfitList.Wear,
@@ -60,6 +65,34 @@ local function wearOf(assetId: number): OutfitList.Wear?
 		notCarried[assetId] = true
 	end
 	return wear
+end
+
+local owns: { [Player]: { [number]: boolean } } = {} -- what each player is known to own or not
+
+-- Tells the player which of these catalogue ids they own.
+local function reportOwned(player: Player, asked: { unknown })
+	local known = owns[player] or {}
+	owns[player] = known
+	local owned: { number } = {}
+	for i = 1, math.min(#asked, MOST_ASKED) do
+		local id = asked[i]
+		if typeof(id) == "number" and id == id and id >= 1 and id % 1 == 0 then
+			if known[id] == nil then
+				local ok, has = pcall(function()
+					return MarketplaceService:PlayerOwnsAsset(player, id)
+				end)
+				if ok then
+					known[id] = has == true
+				end
+			end
+			if known[id] then
+				table.insert(owned, id)
+			end
+		end
+	end
+	if #owned > 0 and player.Parent then
+		OutfitRemote:FireClient(player, "owned", owned)
+	end
 end
 
 local function humanoidOf(player: Player): Humanoid?
@@ -181,6 +214,11 @@ OutfitRemote.OnServerEvent:Connect(function(player: Player, request: unknown, id
 	if request == "reset" then
 		reset(player)
 		return
+	elseif request == "owned" then
+		if typeof(id) == "table" then
+			reportOwned(player, id :: { unknown })
+		end
+		return
 	end
 	if typeof(id) ~= "number" or id ~= id or id < 1 or id % 1 ~= 0 then
 		return
@@ -213,9 +251,20 @@ for _, player in ipairs(Players:GetPlayers()) do
 	task.spawn(onPlayer, player)
 end
 
+-- Something bought through the shop's prompt is owned from that moment.
+MarketplaceService.PromptPurchaseFinished:Connect(function(player: Player, assetId: number, bought: boolean)
+	if bought then
+		local known = owns[player] or {}
+		owns[player] = known
+		known[assetId] = true
+		OutfitRemote:FireClient(player, "owned", { assetId })
+	end
+end)
+
 Players.PlayerRemoving:Connect(function(player: Player)
 	lastRequest[player] = nil
 	wearing[player] = nil
+	owns[player] = nil
 	local base = arrivedIn[player]
 	if base then
 		base:Destroy()
