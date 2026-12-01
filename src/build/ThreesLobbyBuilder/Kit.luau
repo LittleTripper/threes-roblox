@@ -227,6 +227,9 @@ function Kit.mesh(
 		part.Size = size
 	end
 	part.CFrame = at * FACE_OUT
+	-- Drawn in full at any distance. Left to the engine, these small meshes are swapped for
+	-- rougher ones a few paces away, and their thin edges flicker as it switches back and forth.
+	part.RenderFidelity = Enum.RenderFidelity.Precise
 	part.Color = color
 	part.Material = material or Enum.Material.SmoothPlastic
 	part.Anchored = true

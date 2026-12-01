@@ -33,6 +33,9 @@ export type Entry = {
 	group: number, -- which stack
 	groupCount: number,
 	depth: number, -- place in the stack, 1 at the bottom
+	offset: number, -- studs along the row from its middle (see Hand's layout)
+	scale: number, -- how big it lies in the row: 1 is full size, less when the hand is crowded
+	sized: number, -- the size it is drawn at now (a pulled-out card is always full size)
 	slotIndex: number?, -- set while it sits in your saved row during setup
 	stageIndex: number?, -- set while it is pulled out
 	stageCount: number,
@@ -128,6 +131,9 @@ function HandCard.new(card: Card, start: CFrame, holdUntil: number): Entry
 		group = 1,
 		groupCount = 1,
 		depth = 1,
+		offset = 0,
+		scale = 1,
+		sized = 1,
 		slotIndex = nil,
 		stageIndex = nil,
 		stageCount = 0,

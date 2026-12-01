@@ -106,7 +106,8 @@ end
 -- A cabinet against the wall with a lamp and a few boxed decks on it.
 function Fittings.sideboard(parent: Instance, frame: CFrame, x: number)
 	local function at(dx: number, y: number, out: number): CFrame
-		return Kit.place(frame, x + dx, y, 1 + out)
+		-- stood clear of the skirting board, not pushed into it
+		return Kit.place(frame, x + dx, y, 1.5 + out)
 	end
 	Kit.block(parent, "Sideboard", Vector3.new(6.4, 3, 1.8), at(0, 1.9, 0), Kit.WOOD, WOOD, true)
 	Kit.block(parent, "SideboardTop", Vector3.new(6.8, 0.22, 2.1), at(0, 3.5, 0), Kit.WOOD_DARK, WOOD)
@@ -253,7 +254,8 @@ function Fittings.bookcase(parent: Instance, frame: CFrame, x: number, width: nu
 	)
 	local shelves = 5
 	for shelf = 0, shelves - 1 do
-		local y = 0.4 + shelf * (height - 0.4) / shelves
+		-- the lowest shelf clears the skirting board that runs behind the case
+		local y = 0.6 + shelf * (height - 0.6) / shelves
 		Kit.block(
 			parent,
 			"Shelf",

@@ -200,6 +200,17 @@ function CardFactory.resize(part: BasePart, scale: number, thickness: number)
 	end
 end
 
+-- Changes a card from one size to another (1 is full size), printing and all. Unlike
+-- resize it can be called again and again on the same card.
+function CardFactory.rescale(part: BasePart, from: number, to: number, thickness: number)
+	part.Size = Vector3.new(Layout.CARD_SIZE.X * to, thickness, Layout.CARD_SIZE.Z * to)
+	for _, child in ipairs(part:GetChildren()) do
+		if child:IsA("SurfaceGui") then
+			child.PixelsPerStud *= from / to
+		end
+	end
+end
+
 -- The printed side of a card, for restyling it (dimming, outlining).
 function CardFactory.faceOf(part: BasePart): Frame?
 	for _, child in ipairs(part:GetChildren()) do

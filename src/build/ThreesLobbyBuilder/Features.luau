@@ -116,16 +116,19 @@ function Features.fireplace(parent: Instance, frame: CFrame, reach: number)
 	panel(parent, frame, -reach, -5.5)
 	panel(parent, frame, 5.5, reach)
 	-- two armchairs turned toward the fire, a table between them
-	local rugAt = Kit.place(frame, 0, 0, 9.5).Position
+	-- far enough out that the rug's border stops short of the hearth stone
+	local rugAt = Kit.place(frame, 0, 0, 10.4).Position
 	Fittings.rug(parent, rugAt, 10, Color3.fromRGB(40, 58, 60))
 	-- The aisle is narrow here: the chairs sit close in and turn only a little toward the
 	-- fire, so no corner of one reaches the posts and low walls of the bays either side.
+	-- chairs and table stand on the rug, not through it
+	local onRug = Kit.STEP * 2
 	for _, side in { -1, 1 } do
-		local chairAt = Kit.place(frame, side * FIRESIDE_CHAIR_X, 0, 9.5).Position
-		local toward = Kit.place(frame, side * (FIRESIDE_CHAIR_X - 1.1), 0, 2).Position
+		local chairAt = Kit.place(frame, side * FIRESIDE_CHAIR_X, onRug, 9.5).Position
+		local toward = Kit.place(frame, side * (FIRESIDE_CHAIR_X - 1.1), onRug, 2).Position
 		Fittings.armchair(parent, CFrame.lookAt(chairAt, toward), Color3.fromRGB(88, 52, 36))
 	end
-	local tableAt = Kit.place(frame, 0, 0, 10.5)
+	local tableAt = Kit.place(frame, 0, onRug, 10.5)
 	Fittings.sideTable(parent, tableAt, 1.8)
 	Kit.block(
 		parent,

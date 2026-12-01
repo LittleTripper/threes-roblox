@@ -36,6 +36,7 @@ local AISLE = 6 -- the aisle is this wide either side of the middle
 local BAY_DEPTH = DEPTH / 2
 local OPENING = 10 -- width of the way into a bay
 local DOOR_HALF, DOOR_TOP = 7, 11.5
+local FIRESIDE_GAP = 3.6 -- studs the aisle runner stops before the wall end, clear of the fireside rug
 local PILASTER_TOP = 13 -- the stone uprights beside the door
 local FACE_HEIGHT = 30 -- the front the square sees is taller than the room behind it
 local PIP_OFF = Color3.fromRGB(70, 56, 40)
@@ -151,8 +152,9 @@ local function shell(parent: Instance)
 	local runner = Kit.block(
 		parent,
 		"Runner",
-		Vector3.new(7, Kit.STEP, DEPTH - 18),
-		Vector3.new(0, Kit.FLOOR_Y + Kit.STEP / 2, midZ + 4),
+		-- stops short of the fireside rug: two carpets never lie one over the other
+		Vector3.new(7, Kit.STEP, DEPTH - 18 - FIRESIDE_GAP),
+		Vector3.new(0, Kit.FLOOR_Y + Kit.STEP / 2, midZ + 4 + FIRESIDE_GAP / 2),
 		Kit.WINE,
 		nil,
 		true

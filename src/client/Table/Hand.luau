@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage:WaitForChild("Threes")
 local Layout = require(shared:WaitForChild("TableLayout"))
 local Types = require(shared:WaitForChild("Types"))
+local CardFactory = require(script.Parent.CardFactory)
 local HandCard = require(script.Parent.HandCard)
 local Scene = require(script.Parent.Scene)
 
@@ -23,12 +24,17 @@ type Card = Types.Card
 type Entry = HandCard.Entry
 
 -- layout
-local ARC_FEW = 1.3 -- radians the row of stacks may span with a few numbers in hand
-local ARC_MANY = 1.75 -- and with more than MANY_STACKS
-local MANY_STACKS = 6
-local STACK_STEP_MAX = 0.37 -- radians between neighbouring stacks, at most
-local STACK_SIDE = 0.52 -- each further card of a number sits this far right of the one below,
-local STACK_BACK = 0.04 -- and a touch up the table, so every corner number shows and you can count them
+-- The row of your cards. Every card always shows the number in its corner: a card of a
+-- new number sits at least RANK_STEP_MIN to the right of the one before, a further card of
+-- the same number SAME_STEP. With room to spare, numbers spread out to RANK_STEP_MAX; when
+-- the row would be wider than ROW_WIDTH the cards themselves are drawn smaller, down to
+-- SMALLEST, and only past that do the gaps close up.
+local ROW_WIDTH = 10.4 -- studs the row may span, card edge to card edge
+local RANK_STEP_MAX = 1.96 -- studs between two numbers when there is room (clear of each other)
+local RANK_STEP_MIN = 0.92 -- and at the least: enough to read the corner
+local SAME_STEP = 0.52 -- studs between two cards of the same number
+local SMALLEST = 0.56 -- the smallest a card in the row is drawn
+local STACK_BACK = 0.04 -- each further card of a number sits a touch up the table
 local LAYER = 0.035 -- height between one card and the next, so none ever cuts another
 local REST_HEIGHT = 0.05
 local SLOT_LIFT = 0.12 -- a card moved to your saved row during setup floats just over its slot
@@ -73,17 +79,62 @@ local liftOff: CFrame? = nil -- where the next new cards start from
 ----------------------------------------------------------------------
 
 local function stackPose(entry: Entry): CFrame
-	local groups = entry.groupCount
-	local arc = if groups > MANY_STACKS then ARC_MANY else ARC_FEW
-	local step = math.min(STACK_STEP_MAX, arc / math.max(groups - 1, 1))
-	local angle = (entry.group - (groups + 1) / 2) * step
+	-- the row bends round the table: a distance along it is an angle about the middle
+	local angle = entry.offset / Scene.HAND_ROW
 	local crooked = math.rad(((entry.card.id * 37) % 7) - 3) -- as if put down by hand
-	local across = (entry.depth - 1) * STACK_SIDE
-	local away = (entry.depth - 1) * STACK_BACK
+	local away = (entry.depth - 1) * STACK_BACK * entry.scale
 	return Scene.yourFrame()
 		* CFrame.Angles(0, angle, 0)
-		* CFrame.new(across, REST_HEIGHT + entry.index * LAYER, Scene.HAND_ROW - away)
+		* CFrame.new(0, REST_HEIGHT + entry.index * LAYER, Scene.HAND_ROW - away)
 		* CFrame.Angles(0, Scene.FACE_YAW + crooked, 0)
+end
+
+-- Sets out the row: gives every card in it (in order) its place along the row and the
+-- size it is drawn at. `row` is the cards still lying in the hand, left to right.
+local function layOut(row: { Entry })
+	local across = Layout.CARD_SIZE.Z -- a card lies end-on to you: this is its width in the row
+	local ranks, sames = 0, 0
+	for i = 2, #row do
+		if row[i].depth == 1 then
+			ranks += 1
+		else
+			sames += 1
+		end
+	end
+	-- spread out while there is room; then close the gaps between numbers to their least;
+	-- then draw the cards smaller; and only then let the gaps close further
+	local rankStep = RANK_STEP_MAX
+	if ranks > 0 then
+		rankStep = math.clamp((ROW_WIDTH - across - sames * SAME_STEP) / ranks, RANK_STEP_MIN, RANK_STEP_MAX)
+	end
+	local width = across + ranks * rankStep + sames * SAME_STEP
+	local scale = math.clamp(ROW_WIDTH / width, SMALLEST, 1)
+	local squeeze = 1
+	if width * scale > ROW_WIDTH then
+		squeeze = (ROW_WIDTH - across * scale) / ((width - across) * scale)
+	end
+	local x = 0
+	local places: { number } = {}
+	for i, entry in ipairs(row) do
+		if i > 1 then
+			x += (if entry.depth == 1 then rankStep else SAME_STEP) * scale * squeeze
+		end
+		places[i] = x
+	end
+	for i, entry in ipairs(row) do
+		entry.offset = places[i] - x / 2
+		entry.scale = scale
+	end
+end
+
+-- Draws a card at the size it should be now: full size while pulled out or in the saved
+-- row, the row's size otherwise.
+local function resize(entry: Entry)
+	local wanted = if entry.stageIndex or entry.slotIndex then 1 else entry.scale
+	if wanted ~= entry.sized then
+		CardFactory.rescale(entry.part, entry.sized, wanted, 0.02)
+		entry.sized = wanted
+	end
 end
 
 local function stagePose(stageIndex: number, stageCount: number): CFrame
@@ -169,9 +220,11 @@ function Hand.set(cards: { Card }, styles: { [number]: Style }, setup: boolean, 
 	-- stacks: one per number, skipping cards already moved to the saved row
 	local group, depth = 0, 0
 	local lastRank: number? = nil
+	local row: { Entry } = {}
 	for _, card in ipairs(cards) do
 		local entry = entries[card.id]
 		if not entry.slotIndex then
+			table.insert(row, entry)
 			if card.rank ~= lastRank then
 				group += 1
 				depth = 0
@@ -181,10 +234,12 @@ function Hand.set(cards: { Card }, styles: { [number]: Style }, setup: boolean, 
 			entry.group, entry.depth = group, depth
 		end
 	end
+	layOut(row)
 	for _, card in ipairs(cards) do
 		local entry = entries[card.id]
 		entry.groupCount = math.max(group, 1)
 		entry.stageCount = if setup then 0 else chosen
+		resize(entry)
 		entry.stackRest = stackPose(entry)
 		entry.rest = restPose(entry)
 		entry.target = targetPose(entry)
@@ -247,7 +302,7 @@ end
 ----------------------------------------------------------------------
 
 -- How far along `ray` it meets a card lying at `pose`, or nil if it misses.
-local function hitDistance(pose: CFrame, ray: Ray): number?
+local function hitDistance(pose: CFrame, ray: Ray, scale: number): number?
 	local normal = pose.UpVector
 	local facing = ray.Direction:Dot(normal)
 	if math.abs(facing) < 1e-4 then
@@ -258,8 +313,8 @@ local function hitDistance(pose: CFrame, ray: Ray): number?
 		return nil
 	end
 	local point = pose:PointToObjectSpace(ray.Origin + ray.Direction * distance)
-	local inside = math.abs(point.X) <= Layout.CARD_SIZE.X / 2 + TOUCH_MARGIN
-		and math.abs(point.Z) <= Layout.CARD_SIZE.Z / 2 + TOUCH_MARGIN
+	local inside = math.abs(point.X) <= Layout.CARD_SIZE.X * scale / 2 + TOUCH_MARGIN
+		and math.abs(point.Z) <= Layout.CARD_SIZE.Z * scale / 2 + TOUCH_MARGIN
 	return if inside then distance else nil
 end
 
@@ -274,7 +329,7 @@ function Hand.cardAt(ray: Ray): (number?, Hit?)
 	local nearest = math.huge
 	for id, entry in entries do
 		if entry.stageIndex or entry.slotIndex then
-			local distance = hitDistance(entry.rest, ray)
+			local distance = hitDistance(entry.rest, ray, 1)
 			if distance and distance < nearest then
 				nearestId, nearest = id, distance
 			end
@@ -287,7 +342,11 @@ function Hand.cardAt(ray: Ray): (number?, Hit?)
 	-- then the stacks: where they overlap, the one lying on top wins, as it looks
 	local hit: Entry? = nil
 	for _, entry in entries do
-		if not entry.slotIndex and (not hit or entry.index > hit.index) and hitDistance(entry.stackRest, ray) then
+		if
+			not entry.slotIndex
+			and (not hit or entry.index > hit.index)
+			and hitDistance(entry.stackRest, ray, entry.scale)
+		then
 			hit = entry
 		end
 	end
@@ -378,7 +437,8 @@ function Hand.step(dt: number)
 				CFrame.fromMatrix(Vector3.new(position.X, feltY, position.Z) + offset, right.Unit, Vector3.yAxis)
 		end
 		local spread = 1 + height * 0.28
-		entry.shadow.Size = Vector3.new(Layout.CARD_SIZE.X * spread, 0.02, Layout.CARD_SIZE.Z * spread)
+		local shade = spread * entry.sized
+		entry.shadow.Size = Vector3.new(Layout.CARD_SIZE.X * shade, 0.02, Layout.CARD_SIZE.Z * shade)
 		entry.shadowFace.BackgroundTransparency = math.clamp(0.5 + height * 0.42, 0.5, 0.94)
 	end
 end
