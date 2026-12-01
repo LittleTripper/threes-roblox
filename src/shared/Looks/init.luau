@@ -74,6 +74,14 @@ function Looks.dress(character: Model, wearing: { [string]: string })
 	Looks.setHat(character, wearing.hat)
 end
 
+local ANIMAL_MIDDLE = 2.8 -- studs above a toy animal's pivot: the middle of its body
+
+-- The same for the toy animal a player sits as at a table.
+function Looks.dressAnimal(animal: Model, wearing: { [string]: string })
+	Looks.setAura(animal, wearing.aura, animal:GetPivot().Position + Vector3.new(0, ANIMAL_MIDDLE, 0))
+	Hats.setOnAnimal(animal, wearing.hat)
+end
+
 local function setTransparency(instance: Instance, hidden: boolean, own: number)
 	local shown = instance:GetAttribute(HIDDEN)
 	local target = instance :: any

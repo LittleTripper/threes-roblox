@@ -53,23 +53,39 @@ function AnimalRig.read(model: Model): Rig?
 	end
 	local rest = model:GetPivot()
 	local rig: Rig = { model = model, rest = rest, pieces = {}, eyes = nil, glints = nil }
-	for _, child in ipairs(model:GetChildren()) do
-		if child:IsA("BasePart") then
-			local piece: Piece = {
-				part = child,
-				group = (child:GetAttribute("Group") :: string?) or "body",
-				rel = rest:ToObjectSpace(child.CFrame),
-				size = child.Size,
-			}
-			table.insert(rig.pieces, piece)
-			if child.Name == "Eyes" then
-				rig.eyes = piece
-			elseif child.Name == "Glints" then
-				rig.glints = child
-			end
+	for _, part in ipairs(model:GetDescendants()) do
+		if part:IsA("BasePart") then
+			AnimalRig.adopt(rig, part)
 		end
 	end
 	return rig
+end
+
+-- Which group a part moves with: its own Group attribute, or that of the model it is in
+-- (a hat is one model marked "head").
+local function groupOf(part: BasePart, model: Model): string
+	local own = part:GetAttribute("Group")
+	local parent = part.Parent
+	local theirs = if parent and parent ~= model then parent:GetAttribute("Group") else nil
+	local group = own or theirs
+	return if typeof(group) == "string" then group else "body"
+end
+
+-- Takes on one more part of the animal. It must still be where it was built (nothing has
+-- posed it yet), which is true of a part that has only just arrived from the server.
+function AnimalRig.adopt(rig: Rig, part: BasePart)
+	local piece: Piece = {
+		part = part,
+		group = groupOf(part, rig.model),
+		rel = rig.rest:ToObjectSpace(part.CFrame),
+		size = part.Size,
+	}
+	table.insert(rig.pieces, piece)
+	if part.Name == "Eyes" then
+		rig.eyes = piece
+	elseif part.Name == "Glints" then
+		rig.glints = part
+	end
 end
 
 local function swing(body: CFrame, shoulder: Vector3, angle: number): CFrame

@@ -70,11 +70,13 @@ end
 function Seating.describeSeats(T: GameTable): ({ SeatInfo }, { string })
 	local list: { SeatInfo }, names: { string } = {}, {}
 	for p, seat in ipairs(T.seats) do
-		names[p] = Seating.seatName(seat)
+		local empty = seat.player == nil and not Seating.housePlays(T, p)
+		-- a chair nobody is playing has no name to show over it
+		names[p] = if empty then "" else Seating.seatName(seat)
 		list[p] = {
-			name = names[p],
+			name = Seating.seatName(seat),
 			isBot = seat.player == nil,
-			empty = seat.player == nil and not Seating.housePlays(T, p),
+			empty = empty,
 			ready = seat.ready,
 		}
 	end
@@ -142,6 +144,9 @@ function Seating.dressSeat(T: GameTable, p: number, seat: SeatRecord)
 			skin.Name = "Bot" .. p
 			Looks.tint(skin, if item then item.tint else nil)
 			skin:PivotTo(seat.bot:GetPivot())
+			if profile then
+				Looks.dressAnimal(skin, profile.wearing) -- their hat and aura come to the table too
+			end
 			skin.Parent = T.model
 			seat.skin = skin
 		end

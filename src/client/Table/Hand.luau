@@ -39,10 +39,12 @@ local STACK_BACK = 0.04 -- each further card of a number sits a touch up the tab
 local LAYER = 0.035 -- height between one card and the next, so none ever cuts another
 local REST_HEIGHT = 0.05
 local SLOT_LIFT = 0.12 -- a card moved to your saved row during setup floats just over its slot
-local STAGE_SPACING = 1.95 -- pulled-out cards stand side by side, never overlapping
-local STAGE_HEIGHT = 0.6 -- low enough that the pile stays in view behind them
-local STAGE_INSET = 1.15 -- how far in front of the hand row they stand
-local STAGE_TILT = math.rad(26)
+local STAGE_SCALE = 0.88 -- pulled-out cards are drawn a little smaller, so less lies hidden behind them
+local STAGE_SPACING = 1.95 * STAGE_SCALE -- they stand side by side, never overlapping
+local STAGE_HEIGHT = 0.6 -- the lowest they stand: low enough that the pile stays in view behind them
+local STAGE_INSET = 1.5 -- how far in front of the hand row they stand: short of the pile, clear of most of the hand
+local STAGE_TILT = math.rad(20)
+local STAGE_CLEAR = 0.14 -- their near edge stays this far above the highest card lying in the hand
 local HOVER_LIFT = 0.22
 local TOUCH_MARGIN = 0.18 -- studs of forgiveness around every tap target
 
@@ -133,20 +135,26 @@ local function layOut(row: { Entry })
 	end
 end
 
--- Draws a card at the size it should be now: full size while pulled out or in the saved
--- row, the row's size otherwise.
+-- Draws a card at the size it should be now: full size in the saved row, a set size while
+-- pulled out, the row's size otherwise.
 local function resize(entry: Entry)
-	local wanted = if entry.stageIndex or entry.slotIndex then 1 else entry.scale
+	local wanted = if entry.slotIndex then 1 elseif entry.stageIndex then STAGE_SCALE else entry.scale
 	if wanted ~= entry.sized then
 		CardFactory.rescale(entry.part, entry.sized, wanted, 0.02)
 		entry.sized = wanted
 	end
 end
 
-local function stagePose(stageIndex: number, stageCount: number): CFrame
+-- `handCount` is how many cards you hold: each lies a layer higher than the last, and a
+-- pulled-out card tips its near edge down over them, so it stands high enough to clear
+-- the top one instead of cutting into it.
+local function stagePose(stageIndex: number, stageCount: number, handCount: number): CFrame
 	local x = (stageIndex - (stageCount + 1) / 2) * STAGE_SPACING
+	local handTop = REST_HEIGHT + handCount * LAYER
+	local dip = math.sin(STAGE_TILT) * Layout.CARD_SIZE.X * STAGE_SCALE / 2 -- how far the near edge hangs below the middle
+	local height = math.max(STAGE_HEIGHT, handTop + dip + STAGE_CLEAR)
 	return Scene.yourFrame()
-		* CFrame.new(x, STAGE_HEIGHT, Scene.HAND_ROW - STAGE_INSET)
+		* CFrame.new(x, height, Scene.HAND_ROW - STAGE_INSET)
 		* CFrame.Angles(STAGE_TILT, 0, 0)
 		* CFrame.Angles(0, Scene.FACE_YAW, 0)
 end
@@ -155,7 +163,7 @@ local function restPose(entry: Entry): CFrame
 	if entry.slotIndex then
 		return Scene.slotPose(Scene.you, entry.slotIndex, true) + Vector3.new(0, SLOT_LIFT, 0)
 	elseif entry.stageIndex then
-		return stagePose(entry.stageIndex, entry.stageCount)
+		return stagePose(entry.stageIndex, entry.stageCount, entry.count)
 	end
 	return stackPose(entry)
 end
@@ -335,7 +343,7 @@ function Hand.cardAt(ray: Ray): (number?, Hit?)
 	local nearest = math.huge
 	for id, entry in entries do
 		if entry.stageIndex or entry.slotIndex then
-			local distance = hitDistance(entry.rest, ray, 1)
+			local distance = hitDistance(entry.rest, ray, if entry.stageIndex then STAGE_SCALE else 1)
 			if distance and distance < nearest then
 				nearestId, nearest = id, distance
 			end

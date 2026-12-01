@@ -31,12 +31,12 @@ local function root(character: Model): BasePart?
 end
 
 -- An unseen part fixed to the body, for one kind of layer to be born in.
-local function holder(character: Model, anchor: BasePart, place: Place): Part
+local function holder(character: Model, anchor: BasePart, middle: Vector3, place: Place): Part
 	local spec = HOLDERS[place]
 	local part = Instance.new("Part")
 	part.Name = AURA_NAME
 	part.Size = spec.size
-	part.CFrame = CFrame.new(anchor.Position + spec.offset)
+	part.CFrame = CFrame.new(middle + spec.offset)
 	part.Transparency = 1
 	part.CanCollide = false
 	part.CanTouch = false
@@ -102,19 +102,21 @@ local function emitter(layer: Layer, parent: Part)
 	particles.Parent = parent
 end
 
--- Wraps the character in the named aura; nil (or an unknown name) takes it off.
-function Auras.set(character: Model, id: string?)
+-- Wraps the character in the named aura; nil (or an unknown name) takes it off. `middle`
+-- is the middle of the body when that is not where the root part is (a toy animal).
+function Auras.set(character: Model, id: string?, middle: Vector3?)
 	Common.remove(character, AURA_NAME)
 	local aura = id and AuraList[id]
 	local anchor = root(character)
 	if not aura or not anchor then
 		return
 	end
+	local centre = middle or anchor.Position
 	local holders: { [Place]: Part } = {}
 	for _, layer in aura.layers do
 		local part = holders[layer.place]
 		if not part then
-			part = holder(character, anchor, layer.place)
+			part = holder(character, anchor, centre, layer.place)
 			holders[layer.place] = part
 		end
 		emitter(layer, part)
@@ -125,7 +127,7 @@ function Auras.set(character: Model, id: string?)
 	light.Range = 9
 	light.Shadows = false
 	local body: Place = "body"
-	light.Parent = holders[body] or holder(character, anchor, body)
+	light.Parent = holders[body] or holder(character, anchor, centre, body)
 end
 
 return Auras

@@ -79,21 +79,29 @@ local HATS: { [string]: { Piece } } = {
 	crown = crownPoints(),
 }
 
+-- A toy animal's head is far bigger than an avatar's, and its mesh includes the ears, so
+-- the hat is placed by measure: the top of the skull above the animal's pivot, and how
+-- much bigger the hat is made.
+local ANIMAL_CROWN = 5.2
+local ANIMAL_SCALE = 1.7
+
 -- Builds the named hat with the bottom of its brim at `crown`. `fixedTo` is the head it is
--- welded to; without one the hat is anchored where it is built (for a picture of it).
-function Hats.build(id: string, crown: CFrame, fixedTo: BasePart?): Model?
+-- welded to; without one the hat is anchored where it is built (for a picture of it, or
+-- on a toy animal, whose parts are placed rather than jointed). `scale` makes it bigger.
+function Hats.build(id: string, crown: CFrame, fixedTo: BasePart?, scale: number?): Model?
 	local pieces = HATS[id]
 	if not pieces then
 		return nil
 	end
+	local by = scale or 1
 	local hat = Instance.new("Model")
 	hat.Name = HAT_NAME
 	for _, piece in ipairs(pieces) do
 		local part = Instance.new("Part")
 		part.Name = "HatPiece"
 		part.Shape = piece.shape
-		part.Size = piece.size
-		part.CFrame = crown * piece.at
+		part.Size = piece.size * by
+		part.CFrame = crown * (piece.at.Rotation + piece.at.Position * by)
 		part.Color = piece.color
 		part.Material = piece.material or Enum.Material.SmoothPlastic
 		part.CanCollide = false
@@ -124,6 +132,20 @@ function Hats.set(character: Model, id: string?)
 	local hat = Hats.build(id, head.CFrame * CFrame.new(0, head.Size.Y / 2, 0), head)
 	if hat then
 		hat.Parent = character
+	end
+end
+
+-- The same for a toy animal a player sits as. The hat is marked as part of the head, so
+-- whatever poses the animal (the client's AnimalRig) turns and nods it with the head.
+function Hats.setOnAnimal(animal: Model, id: string?)
+	Common.remove(animal, HAT_NAME)
+	if not id then
+		return
+	end
+	local hat = Hats.build(id, animal:GetPivot() * CFrame.new(0, ANIMAL_CROWN, 0), nil, ANIMAL_SCALE)
+	if hat then
+		hat:SetAttribute("Group", "head")
+		hat.Parent = animal
 	end
 end
 

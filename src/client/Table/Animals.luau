@@ -71,6 +71,12 @@ local function find(p: number): Animal?
 		seed = math.random() * 10,
 	}
 	animals[p] = animal
+	-- a hat or an aura can arrive a moment after the animal itself
+	model.DescendantAdded:Connect(function(descendant: Instance)
+		if animals[p] == animal and descendant:IsA("BasePart") then
+			AnimalRig.adopt(rig, descendant)
+		end
+	end)
 	return animal
 end
 
@@ -111,11 +117,19 @@ local function hideOwn()
 	local own = tableModel and tableModel:FindFirstChild("Bot" .. Scene.you)
 	if own and not own:GetAttribute("HiddenFromOwner") then
 		own:SetAttribute("HiddenFromOwner", true)
-		for _, part in ipairs(own:GetDescendants()) do
-			if part:IsA("BasePart") then
-				part.LocalTransparencyModifier = 1
+		local function hide(item: Instance)
+			if item:IsA("BasePart") then
+				item.LocalTransparencyModifier = 1
+			elseif item:IsA("ParticleEmitter") then
+				item.Enabled = false -- your own aura would fill your view
+			elseif item:IsA("Light") then
+				item.Enabled = false
 			end
 		end
+		for _, item in ipairs(own:GetDescendants()) do
+			hide(item)
+		end
+		own.DescendantAdded:Connect(hide)
 	end
 end
 
