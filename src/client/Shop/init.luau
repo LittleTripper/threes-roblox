@@ -24,6 +24,7 @@ local ItemCard = require(script.ItemCard)
 local Purse = require(script.Purse)
 local ShopScreen = require(script.ShopScreen)
 local Showroom = require(script.Showroom)
+local Outfits = require(script.Parent.Outfits)
 local Practice = require(script.Parent.Practice)
 local Tour = require(script.Parent.Tour)
 local Sfx = require(script.Parent.Ui.Sfx)
@@ -397,7 +398,10 @@ function Shop.start()
 			cards = cards,
 			focus = focus,
 			atTable = atTable,
-			touring = touring,
+			-- the outfit shop has the screen to itself, the way the tour does
+			touring = function(): boolean
+				return touring() or Outfits.isOpen()
+			end,
 			covered = covered,
 			rulesOpen = rulesOpen,
 			rewardsOpen = rewardsOpen,
@@ -443,6 +447,11 @@ function Shop.start()
 				WardrobeRemote:FireServer("daily")
 			end,
 			musicOn = musicOn,
+			onOutfits = function()
+				rulesOpen(false)
+				rewardsOpen(false)
+				Outfits.open()
+			end,
 			onMusic = function()
 				-- ThreesMusic listens for this attribute
 				musicOn(not musicOn())
