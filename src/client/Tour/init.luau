@@ -17,12 +17,14 @@ local RunService = game:GetService("RunService")
 local Vide = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Vide"))
 
 local Sfx = require(script.Parent.Ui.Sfx)
+local Example = require(script.Example)
 local Stops = require(script.Stops)
 local TourScreen = require(script.TourScreen)
 
 local RENDER_STEP = "ThreesTour"
 local GLIDE_RATE = 2.2 -- how quickly the camera settles on a new stop
 local FIELD_OF_VIEW = 55
+local CUT_BEYOND = 200 -- studs: a move longer than this is a cut, not a glide
 local OUT_SECONDS = 0.5 -- the bars opening again before the camera is handed back
 
 local Tour = {}
@@ -33,8 +35,20 @@ local step = Vide.source(1)
 local mounted = false
 local finished: BindableEvent? = nil
 
+local example: Example.Built? = nil -- the table the game is explained at, while the tour runs
+
+-- Where a stop's two points are in the world.
+local function points(stop: Stops.Stop): (Vector3, Vector3)
+	local built = example
+	if stop.atExample and built then
+		return built.frame:PointToWorldSpace(stop.from), built.frame:PointToWorldSpace(stop.at)
+	end
+	return stop.from, stop.at
+end
+
 local function view(stop: Stops.Stop): CFrame
-	return CFrame.lookAt(stop.from, stop.at)
+	local from, at = points(stop)
+	return CFrame.lookAt(from, at)
 end
 
 -- The player's own movement controls, if the standard ones are in use.
@@ -51,7 +65,8 @@ end
 local function prepare(stop: Stops.Stop)
 	task.spawn(function()
 		pcall(function()
-			player:RequestStreamAroundAsync(stop.at, 3)
+			local _, at = points(stop)
+			player:RequestStreamAroundAsync(at, 3)
 		end)
 	end)
 end
@@ -99,6 +114,7 @@ function Tour.run()
 		moving:Disable()
 	end
 	local ownType, ownView = camera.CameraType, camera.FieldOfView
+	example = Example.build()
 	for _, stop in Stops do
 		prepare(stop)
 	end
@@ -111,7 +127,9 @@ function Tour.run()
 	camera.CFrame = view(Stops[1])
 	RunService:BindToRenderStep(RENDER_STEP, Enum.RenderPriority.Camera.Value + 3, function(dt: number)
 		local goal = view(Stops[math.clamp(step(), 1, #Stops)])
-		camera.CFrame = camera.CFrame:Lerp(goal, 1 - math.exp(-GLIDE_RATE * dt))
+		-- the example table stands far from the map: cut to and from it rather than fly there
+		local far = (goal.Position - camera.CFrame.Position).Magnitude > CUT_BEYOND
+		camera.CFrame = if far then goal else camera.CFrame:Lerp(goal, 1 - math.exp(-GLIDE_RATE * dt))
 	end)
 
 	event.Event:Wait()
@@ -119,6 +137,10 @@ function Tour.run()
 	finished = nil
 	task.wait(OUT_SECONDS)
 	RunService:UnbindFromRenderStep(RENDER_STEP)
+	if example then
+		example.destroy()
+		example = nil
+	end
 	camera.CameraType = ownType
 	camera.FieldOfView = ownView
 	if moving then
