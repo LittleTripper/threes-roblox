@@ -402,6 +402,18 @@ function Table.play(event: GameEvent)
 end
 
 -- Seat p's animal reacts (see Table/Emotes).
+-- Every animal at the table except seat p reacts.
+function Table.reactOthers(p: number, emote: Animals.Emote)
+	if not Scene.entered then
+		return
+	end
+	for seat = 1, Scene.seatCount do
+		if seat ~= p then
+			Animals.emote(seat, emote)
+		end
+	end
+end
+
 function Table.react(p: number, emote: Animals.Emote)
 	if Scene.entered and p ~= Scene.you then
 		Animals.emote(p, emote)

@@ -209,6 +209,39 @@ end
 -- showing what just happened
 ----------------------------------------------------------------------
 
+-- How many cards seat p still has to get rid of: hand, saved and face-down together.
+local function cardsLeft(of: View, p: number): number
+	local seat = of.players[p]
+	if not seat then
+		return 0
+	end
+	local left = seat.handCount + #seat.ups
+	for _, present in ipairs(seat.downs) do
+		if present then
+			left += 1
+		end
+	end
+	return left
+end
+
+-- When somebody comes down to their last card, the rest of the table notices.
+local function noticeLastCards(before: View, after: View)
+	if after.phase ~= "play" then
+		return
+	end
+	for p = 1, #after.players do
+		if cardsLeft(after, p) == 1 and cardsLeft(before, p) > 1 then
+			TableView.reactOthers(p, "worry")
+			local name = names[p]
+			if p == after.you then
+				Hud.note("You are down to your last card.")
+			elseif name and name ~= "" then
+				Hud.note(name .. " is down to one card.")
+			end
+		end
+	end
+end
+
 -- Plays the events of one server update, in order. Yields while each one is shown.
 local function playEvents(events: { GameEvent })
 	for _, event in ipairs(events) do
@@ -320,6 +353,7 @@ local function show(update: Update)
 		if not ok then
 			warn("Threes: could not show a move: " .. tostring(problem))
 		end
+		noticeLastCards(previous, newView)
 	end
 	if newView.phase == "setup" and (not previous or previous.phase ~= "setup") then
 		TableView.deal(newView)

@@ -14,11 +14,12 @@
 		shake    a slow shake of the head    you lost
 		lean     a lean in over the table    somebody is turning a face-down card
 		talk     a bob of the head           the animal is speaking (practice game)
+		worry    a start and a look round    somebody else is down to their last card
 ]]
 
 local AnimalRig = require(script.Parent.Parent.AnimalRig)
 
-export type Emote = "happy" | "sad" | "cheer" | "gasp" | "giggle" | "shake" | "lean" | "talk"
+export type Emote = "happy" | "sad" | "cheer" | "gasp" | "giggle" | "shake" | "lean" | "talk" | "worry"
 
 type Pose = AnimalRig.Pose
 
@@ -33,6 +34,7 @@ local SECONDS: { [Emote]: number } = {
 	shake = 1.7,
 	lean = 1.6,
 	talk = 0.45,
+	worry = 1.5,
 }
 
 local TAU = math.pi * 2
@@ -79,6 +81,18 @@ local MOVES: { [Emote]: (u: number) -> Pose } = {
 	lean = function(u: number): Pose
 		local s = swell(u)
 		return { lean = math.rad(10) * s, pitch = -0.1 * s }
+	end,
+	worry = function(u: number): Pose
+		-- sits back with a start, then looks one way and the other
+		local s = swell(u)
+		local start = math.sin(math.min(u * 4, 1) * math.pi)
+		return {
+			lean = math.rad(-5) * s,
+			lift = 0.12 * start,
+			yaw = 0.4 * math.sin(u * TAU * 1.5) * s,
+			armR = math.rad(25) * s,
+			armL = math.rad(25) * s,
+		}
 	end,
 	talk = function(u: number): Pose
 		-- one beat of chatter: the head lifts and dips; played again and again while speaking
