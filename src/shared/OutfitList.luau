@@ -7,13 +7,17 @@
 	pays the experience a share of every catalogue item sold inside it.
 
 	Each category is one shelf: the kinds of catalogue item on it, and how such an item
-	is worn. Only items of a kind listed here can be tried on, whatever a client asks.
+	is worn. The first shelf, CLUB, is picked by hand: a list of searches that suit a card
+	room. Only items of a kind listed here can be tried on, whatever a client asks.
 ]]
 
 export type Category = {
 	key: string,
 	text: string, -- on its tab
 	assetTypes: { Enum.AvatarAssetType },
+	-- A picked shelf: instead of everything of its kinds, the best matches for each of
+	-- these searches, dealt out in turn. Change the words to change what is featured.
+	searches: { string }?,
 }
 
 -- How an item of a catalogue kind goes on an avatar: as an accessory of some type, or
@@ -26,6 +30,13 @@ OutfitList.MOST_AT_ONCE = 8 -- tried-on items a player can wear together
 OutfitList.DEAREST = 400 -- Robux: dearer items are not shown, to keep the shelves friendly
 
 OutfitList.categories = {
+	-- the first shelf, and the one the shop opens on: dressing for a card room
+	{
+		key = "club",
+		text = "CLUB",
+		assetTypes = {},
+		searches = { "top hat", "bow tie", "monocle", "fedora", "suit jacket", "tuxedo" },
+	},
 	{ key = "hats", text = "HATS", assetTypes = { Enum.AvatarAssetType.Hat } },
 	{ key = "hair", text = "HAIR", assetTypes = { Enum.AvatarAssetType.HairAccessory } },
 	{ key = "face", text = "FACE", assetTypes = { Enum.AvatarAssetType.FaceAccessory } },

@@ -97,9 +97,44 @@ local function open(params: CatalogSearchParams): Stock
 	return stock
 end
 
+local PICKED_EACH = 6 -- items taken from each search of a picked shelf
+
+local function categoryOf(key: string): OutfitList.Category?
+	for _, category in ipairs(OutfitList.categories) do
+		if category.key == key then
+			return category
+		end
+	end
+	return nil
+end
+
+-- A picked shelf: the best matches of each of its searches, one from each in turn, with
+-- nothing twice. Yields while the catalogue answers.
+local function picked(searches: { string }): { Item }
+	local lists: { { Item } } = {}
+	for _, words in ipairs(searches) do
+		table.insert(lists, Shelf.load(Shelf.searchKey(words), PICKED_EACH))
+	end
+	local items: { Item }, seen: { [number]: boolean } = {}, {}
+	for turn = 1, PICKED_EACH do
+		for _, list in ipairs(lists) do
+			local item = list[turn]
+			if item and not seen[item.id] then
+				seen[item.id] = true
+				table.insert(items, item)
+			end
+		end
+	end
+	return items
+end
+
 -- Everything on a shelf once at least `count` items are known (or the catalogue has no
 -- more). Yields while the catalogue answers. An empty list means it could not be reached.
 function Shelf.load(key: string, count: number): { Item }
+	local category = categoryOf(key)
+	if category and category.searches then
+		return picked(category.searches)
+	end
 	local kept = stocks[key]
 	local params = if kept then nil else paramsFor(key)
 	if not kept and not params then
