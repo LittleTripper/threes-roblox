@@ -373,9 +373,11 @@ local function arrive()
 	end
 	if gotProfile and not profile().toured and not atTable() then
 		touring(true)
+		player:SetAttribute("Onboarding", true) -- from the tour's first frame to the practice game's last
 		Tour.run()
 		-- then a practice game, so the first thing a new player does is play a hand, guided
 		Practice.run()
+		player:SetAttribute("Onboarding", nil)
 		touring(false)
 		WardrobeRemote:FireServer("toured") -- seen or skipped: either way, not shown again
 	end
