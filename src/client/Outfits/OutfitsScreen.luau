@@ -30,9 +30,9 @@ type Item = Shelf.Item
 local WIDTH, HEIGHT = 592, 500 -- short enough for a phone held sideways at the smallest scale
 local COLUMNS, ROWS = 4, 2
 local PER_PAGE = COLUMNS * ROWS
-local TILE = Vector2.new(132, 138)
+local TILE = Vector2.new(132, 134)
 local TILE_GAP = 8
-local GRID_TOP = 100
+local GRID_TOP = 102
 local ROBUX = "R$ " -- written out: the game's font has no Robux sign
 
 export type Props = {
@@ -117,8 +117,8 @@ local function Tile(props: Props, index: number): Instance
 		}),
 		create("TextLabel")({
 			Name = "Title",
-			Position = UDim2.fromOffset(8, 88),
-			Size = UDim2.new(1, -16, 0, 28),
+			Position = UDim2.fromOffset(8, 86),
+			Size = UDim2.new(1, -16, 0, 26),
 			BackgroundTransparency = 1,
 			FontFace = Theme.sansLight,
 			Text = function(): string
@@ -133,7 +133,7 @@ local function Tile(props: Props, index: number): Instance
 		}),
 		create("TextLabel")({
 			Name = "Tag",
-			Position = UDim2.fromOffset(8, 118),
+			Position = UDim2.fromOffset(8, 114),
 			Size = UDim2.new(1, -16, 0, 16),
 			BackgroundTransparency = 1,
 			FontFace = Theme.sans,
@@ -181,8 +181,8 @@ local function OutfitsScreen(props: Props): ScreenGui
 			shelves,
 			Button({
 				name = "Shelf_" .. category.key,
-				position = UDim2.fromOffset(16 + (i - 1) * (shelfWidth + 5), 56),
-				size = UDim2.fromOffset(shelfWidth, 36),
+				position = UDim2.fromOffset(16 + (i - 1) * (shelfWidth + 5), 54),
+				size = UDim2.fromOffset(shelfWidth, 42), -- tall enough for a thumb at the smallest scale
 				text = category.text,
 				textSize = 11,
 				radius = 10,
@@ -249,8 +249,8 @@ local function OutfitsScreen(props: Props): ScreenGui
 				}),
 				create("TextBox")({
 					Name = "Search",
-					Position = UDim2.fromOffset(168, 13),
-					Size = UDim2.fromOffset(WIDTH - 168 - 66, 34),
+					Position = UDim2.fromOffset(168, 11),
+					Size = UDim2.fromOffset(WIDTH - 168 - 70, 36),
 					BackgroundColor3 = Theme.wineDeep,
 					FontFace = Theme.sansLight,
 					PlaceholderText = "Search for anything to try on",
@@ -281,8 +281,8 @@ local function OutfitsScreen(props: Props): ScreenGui
 				Button({
 					name = "Close",
 					anchorPoint = Vector2.new(1, 0),
-					position = UDim2.new(1, -14, 0, 12),
-					size = UDim2.fromOffset(40, 36),
+					position = UDim2.new(1, -12, 0, 8),
+					size = UDim2.fromOffset(46, 42),
 					text = "X",
 					textSize = 16,
 					radius = 12,
@@ -319,7 +319,7 @@ local function OutfitsScreen(props: Props): ScreenGui
 				Button({
 					name = "Previous",
 					position = UDim2.fromOffset(16, gridBottom + 2),
-					size = UDim2.fromOffset(96, 36),
+					size = UDim2.fromOffset(104, 40),
 					text = "BACK",
 					textSize = 13,
 					radius = 10,
@@ -341,7 +341,7 @@ local function OutfitsScreen(props: Props): ScreenGui
 					name = "Next",
 					anchorPoint = Vector2.new(1, 0),
 					position = UDim2.new(1, -16, 0, gridBottom + 2),
-					size = UDim2.fromOffset(96, 36),
+					size = UDim2.fromOffset(104, 40),
 					text = "MORE",
 					textSize = 13,
 					radius = 10,
@@ -362,8 +362,8 @@ local function OutfitsScreen(props: Props): ScreenGui
 
 				create("TextLabel")({
 					Name = "Picked",
-					Position = UDim2.fromOffset(120, gridBottom + 2),
-					Size = UDim2.fromOffset(WIDTH - 240, 36),
+					Position = UDim2.fromOffset(128, gridBottom + 2),
+					Size = UDim2.fromOffset(WIDTH - 256, 40),
 					BackgroundTransparency = 1,
 					FontFace = Theme.sans,
 					Text = function(): string
