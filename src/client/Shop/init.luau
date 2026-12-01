@@ -24,6 +24,7 @@ local ItemCard = require(script.ItemCard)
 local Purse = require(script.Purse)
 local ShopScreen = require(script.ShopScreen)
 local Showroom = require(script.Showroom)
+local Practice = require(script.Parent.Practice)
 local Tour = require(script.Parent.Tour)
 local Sfx = require(script.Parent.Ui.Sfx)
 local Theme = require(script.Parent.Ui.Theme)
@@ -372,6 +373,8 @@ local function arrive()
 	if gotProfile and not profile().toured and not atTable() then
 		touring(true)
 		Tour.run()
+		-- then a practice game, so the first thing a new player does is play a hand, guided
+		Practice.run()
 		touring(false)
 		WardrobeRemote:FireServer("toured") -- seen or skipped: either way, not shown again
 	end
@@ -423,6 +426,14 @@ function Shop.start()
 			onRules = function(open: boolean)
 				rewardsOpen(false)
 				rulesOpen(open)
+			end,
+			onPractice = function()
+				rulesOpen(false)
+				if not touring() and not atTable() then
+					touring(true)
+					Practice.run()
+					touring(false)
+				end
 			end,
 			onRewards = function(open: boolean)
 				rulesOpen(false)

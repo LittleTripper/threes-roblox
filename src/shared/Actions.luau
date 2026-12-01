@@ -2,16 +2,14 @@
 --[[
 	Actions — turns what a client sent into a rules action.
 
-	Nothing a client sends is trusted. The rules module assumes its arguments
+	Used by the server for real games and by the client's practice game, which plays
+	by the same rules. Nothing a client sends is trusted. The rules module assumes its arguments
 	have the right types, so every payload is checked here first; whether the
 	move is allowed is then up to the rules.
 ]]
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local shared = ReplicatedStorage:WaitForChild("Threes")
-local Rules = require(shared.ThreesRules)
-local Types = require(shared.Types)
+local Rules = require(script.Parent.ThreesRules)
+local Types = require(script.Parent.Types)
 
 type GameState = Types.GameState
 type GameEvent = Types.GameEvent

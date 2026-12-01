@@ -59,7 +59,7 @@ function Words.caption(view: View, names: { string }, playsMade: number): (strin
 		elseif view.mustFlip then
 			return "YOUR TURN", "Tap a face-down card."
 		elseif #(view.legalRanks or {}) == 0 then
-			return "TAKE THE PILE", "Double-tap the pile."
+			return "TAKE THE PILE", "Nothing you hold can be played. Tap the pile."
 		elseif playsMade < CONTROL_TIP_PLAYS then
 			return "YOUR TURN", "Tap a card to pull it out. Tap it again to play it."
 		end

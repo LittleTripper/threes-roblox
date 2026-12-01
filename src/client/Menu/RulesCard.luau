@@ -41,6 +41,7 @@ local LINES = {
 export type Props = {
 	open: () -> boolean,
 	onClose: () -> (),
+	onPractice: () -> (), -- play the guided practice game
 }
 
 local function RulesCard(props: Props): Frame
@@ -219,9 +220,25 @@ local function RulesCard(props: Props): Frame
 			rows,
 			lines,
 			Button({
+				name = "Practice",
+				anchorPoint = Vector2.new(1, 1),
+				position = UDim2.new(0.5, -8, 1, -18),
+				size = UDim2.fromOffset(190, 56),
+				text = "PRACTICE",
+				textSize = 20,
+				color = function(): Color3
+					return Theme.wineDeep
+				end,
+				outline = function(): Color3?
+					return Theme.gold
+				end,
+				enabled = props.open,
+				onTap = props.onPractice,
+			}),
+			Button({
 				name = "GotIt",
-				anchorPoint = Vector2.new(0.5, 1),
-				position = UDim2.new(0.5, 0, 1, -18),
+				anchorPoint = Vector2.new(0, 1),
+				position = UDim2.new(0.5, 8, 1, -18),
 				size = UDim2.fromOffset(190, 56),
 				text = "GOT IT",
 				textSize = 20,

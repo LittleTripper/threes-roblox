@@ -32,7 +32,8 @@ type Entry = HandCard.Entry
 local ROW_WIDTH = 10.4 -- studs the row may span, card edge to card edge
 local RANK_STEP_MAX = 1.96 -- studs between two numbers when there is room (clear of each other)
 local RANK_STEP_MIN = 0.92 -- and at the least: enough to read the corner
-local SAME_STEP = 0.52 -- studs between two cards of the same number
+local SAME_STEP = 0.52 -- studs between two cards of the same number, at the least
+local SAME_STEP_MAX = 1.25 -- and when there is room: most of both cards shows
 local SMALLEST = 0.56 -- the smallest a card in the row is drawn
 local STACK_BACK = 0.04 -- each further card of a number sits a touch up the table
 local LAYER = 0.035 -- height between one card and the next, so none ever cuts another
@@ -107,7 +108,12 @@ local function layOut(row: { Entry })
 	if ranks > 0 then
 		rankStep = math.clamp((ROW_WIDTH - across - sames * SAME_STEP) / ranks, RANK_STEP_MIN, RANK_STEP_MAX)
 	end
-	local width = across + ranks * rankStep + sames * SAME_STEP
+	-- whatever room is left once the numbers are apart goes to cards of the same number
+	local sameStep = SAME_STEP
+	if sames > 0 then
+		sameStep = math.clamp((ROW_WIDTH - across - ranks * rankStep) / sames, SAME_STEP, SAME_STEP_MAX)
+	end
+	local width = across + ranks * rankStep + sames * sameStep
 	local scale = math.clamp(ROW_WIDTH / width, SMALLEST, 1)
 	local squeeze = 1
 	if width * scale > ROW_WIDTH then
@@ -117,7 +123,7 @@ local function layOut(row: { Entry })
 	local places: { number } = {}
 	for i, entry in ipairs(row) do
 		if i > 1 then
-			x += (if entry.depth == 1 then rankStep else SAME_STEP) * scale * squeeze
+			x += (if entry.depth == 1 then rankStep else sameStep) * scale * squeeze
 		end
 		places[i] = x
 	end

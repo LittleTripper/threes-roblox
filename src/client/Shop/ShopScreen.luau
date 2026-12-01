@@ -74,6 +74,7 @@ export type Props = {
 	onClaim: () -> (),
 	musicOn: () -> boolean,
 	onMusic: () -> (),
+	onPractice: () -> (),
 }
 
 local function ShopScreen(props: Props): ScreenGui
@@ -449,6 +450,7 @@ local function ShopScreen(props: Props): ScreenGui
 				onClose = function()
 					props.onRules(false)
 				end,
+				onPractice = props.onPractice,
 			}),
 		}),
 

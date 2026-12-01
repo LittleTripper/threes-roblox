@@ -13,6 +13,7 @@ local SHOW_SECONDS = 9
 local INTRO_WAIT_SECONDS = 15 -- if the intro never reports, carry on anyway
 local FADE = TweenInfo.new(1.2)
 local TOUR_START_SECONDS = 2 -- long enough for a first-visit tour to have begun
+local QUIET_SECONDS = 1.5 -- the screen must have been free of tour, practice and table this long
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "ThreesWelcome"
@@ -41,8 +42,13 @@ while not player:GetAttribute("IntroDone") and waited < INTRO_WAIT_SECONDS do
 end
 -- a first visit gets the tour first; this line waits its turn
 task.wait(TOUR_START_SECONDS)
-while player:GetAttribute("TourActive") do
-	task.wait(0.2)
+local clear = 0
+while clear < QUIET_SECONDS do
+	local passed = task.wait(0.2) -- always: a loop that did not wait would freeze the game
+	local busy = player:GetAttribute("TourActive")
+		or player:GetAttribute("PracticeActive")
+		or player:GetAttribute("AtTable")
+	clear = if busy then 0 else clear + passed
 end
 
 TweenService:Create(line, FADE, { TextTransparency = 0 }):Play()

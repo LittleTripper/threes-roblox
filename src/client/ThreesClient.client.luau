@@ -13,6 +13,7 @@ local shared = ReplicatedStorage:WaitForChild("Threes")
 local Rules = require(shared:WaitForChild("ThreesRules"))
 local Types = require(shared:WaitForChild("Types"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
+local Link = require(script.Parent:WaitForChild("Link"))
 local TableView = require(script.Parent:WaitForChild("Table"))
 local TableOptions = require(script.Parent:WaitForChild("Table"):WaitForChild("TableOptions"))
 local Words = require(script.Parent:WaitForChild("Words"))
@@ -22,11 +23,6 @@ type View = Types.View
 type GameEvent = Types.GameEvent
 type TableMeta = Types.TableMeta
 
-local remotes = shared:WaitForChild("Remotes")
-local Action = remotes:WaitForChild("Action") :: RemoteEvent
-local State = remotes:WaitForChild("State") :: RemoteEvent
-local Rejected = remotes:WaitForChild("Rejected") :: RemoteEvent
-
 local CONFIG = Rules.DEFAULT_CONFIG
 
 local SETUP_LOCK_SECONDS = 1.6 -- after your third saved card, how long before it is sent
@@ -34,6 +30,7 @@ local PILE_DOUBLE_TAP_SECONDS = 0.45
 local REDEAL_DELAY = 0.4 -- between clearing a finished game and asking for the next
 local BURN_PAUSE = 1.1 -- lets a cleared pile finish blowing away
 local TABLE_WAIT_SECONDS = 5
+local COACH_NUDGE = "Try the move the coach describes."
 
 local view: View? = nil
 local names: { string } = {}
@@ -87,6 +84,10 @@ local function renderHand(current: View)
 	for _, card in ipairs(cards) do
 		if selected[card.id] then
 			styles[card.id] = "selected"
+		elseif Link.coach then
+			-- a practice game lights only the cards its coach is talking about
+			local lit = Link.wants(card.rank) and (myTurn or current.phase == "setup")
+			styles[card.id] = if lit then "legal" else "dim"
 		elseif myTurn then
 			styles[card.id] = if isLegal(current, card.rank) then "legal" else "dim"
 		else
@@ -97,6 +98,10 @@ local function renderHand(current: View)
 end
 
 local function renderCaption(current: View)
+	if Link.isLocal() and current.phase == "over" then
+		Hud.setCaption("YOU WIN") -- a practice game ends with its coach, not with another deal
+		return
+	end
 	Hud.setCaption(Words.caption(current, names, playsMade))
 end
 
@@ -141,7 +146,7 @@ local function playEvents(events: { GameEvent })
 		end
 		-- the lesson comes after the move it explains has been seen
 		local key, lesson = Words.lesson(event)
-		if key and lesson then
+		if key and lesson and not Link.isLocal() then -- a practice game has its own coach
 			Hud.teach(key, lesson)
 		end
 	end
@@ -160,7 +165,7 @@ local function showWaiting(meta: TableMeta)
 	end
 	local houseFills = meta.houseFills ~= false
 	TableOptions.show(true, houseFills, function(wanted: boolean)
-		Action:FireServer("house", wanted)
+		Link.send("house", wanted)
 	end)
 	if not houseFills and others == 0 then
 		Hud.setCaption("FRIENDS ONLY", "The deal needs one more player.")
@@ -238,15 +243,17 @@ local function processQueue()
 	busy = false
 end
 
-State.OnClientEvent:Connect(function(newView: View?, events: { GameEvent }?, newNames: { string }?, meta: TableMeta?)
+Link.onState(function(newView: View?, events: { GameEvent }?, newNames: { string }?, meta: TableMeta?)
 	table.insert(queue, { view = newView, events = events or {}, names = newNames, meta = meta })
 	task.spawn(processQueue)
 end)
 
 -- A refused action: put the table back the way the server says it is.
-Rejected.OnClientEvent:Connect(function(reason: string)
+Link.onRejected(function(reason: string)
 	if reason == "NeedTwoPlayers" then
 		return -- the caption already says so; there is no game to redraw
+	elseif reason == "Coach" then
+		Hud.note(COACH_NUDGE) -- a practice game wanted a different move
 	end
 	selected = {}
 	render()
@@ -283,7 +290,7 @@ local function toggleSaved(current: View, card: Card)
 				and latest.phase == "setup"
 				and #selectedIds(latest) == CONFIG.upCount
 			then
-				Action:FireServer("chooseUps", selectedIds(latest))
+				Link.send("chooseUps", selectedIds(latest))
 			end
 		end)
 	end
@@ -323,7 +330,7 @@ local function playPulled(current: View)
 	playsMade += 1
 	selected = {}
 	TableView.anticipate(ids) -- the cards leave at once; the server's answer catches up
-	Action:FireServer("play", ids)
+	Link.send("play", ids)
 end
 
 -- No timing anywhere in the hand: tap a stack to pull a card out, tap a pulled-out card
@@ -340,6 +347,11 @@ TableView.onCardTapped = function(cardId: number, where: string)
 		end
 	end
 	if not card then
+		return
+	end
+	if not Link.wants(card.rank) and not selected[card.id] then
+		TableView.shakeCard(card.id)
+		Hud.note(COACH_NUDGE)
 		return
 	end
 	if current.phase == "setup" then
@@ -365,7 +377,7 @@ end
 TableView.onDownTapped = function(slot: number)
 	local current = view
 	if current and isMyTurn(current) and current.mustFlip then
-		Action:FireServer("flip", slot)
+		Link.send("flip", slot)
 	end
 end
 
@@ -374,11 +386,11 @@ TableView.onDeckTapped = function()
 	local current = view
 	if not current then
 		Hud.setCaption("DEALING")
-		Action:FireServer("ready")
+		Link.send("ready")
 	elseif current.phase == "over" then
-		Action:FireServer("newGame")
+		Link.send("newGame")
 		task.delay(REDEAL_DELAY, function()
-			Action:FireServer("ready")
+			Link.send("ready")
 		end)
 	end
 end
@@ -391,12 +403,24 @@ TableView.onPileTapped = function()
 	if not current or current.phase ~= "play" then
 		return
 	end
+	-- With nothing to play, taking the pile is the only move: one tap does it. (Taking it
+	-- when you could have played is rare and on purpose, so that still needs two.)
+	local stuck = isMyTurn(current) and current.canPickUp and not current.mustFlip and #(current.legalRanks or {}) == 0
+	local coached = Link.coach
+	if stuck and (not coached or coached.pickup) then
+		pileTapPending = false
+		Link.send("pickup")
+		return
+	end
 	pileTapToken += 1
 	local token = pileTapToken
 	if pileTapPending then
 		pileTapPending = false
-		if isMyTurn(current) and current.canPickUp then
-			Action:FireServer("pickup")
+		local coach = Link.coach
+		if coach and not coach.pickup then
+			Hud.note(COACH_NUDGE)
+		elseif isMyTurn(current) and current.canPickUp then
+			Link.send("pickup")
 		end
 		return
 	end
@@ -410,7 +434,7 @@ TableView.onPileTapped = function()
 end
 
 Hud.onLeave = function()
-	Action:FireServer("leave")
+	Link.send("leave")
 end
 
-Action:FireServer("sync")
+Link.send("sync")

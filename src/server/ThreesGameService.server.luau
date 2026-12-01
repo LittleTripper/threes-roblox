@@ -20,7 +20,7 @@ local Looks = require(shared.Looks)
 local Rules = require(shared.ThreesRules)
 local Types = require(shared.Types)
 
-local Actions = require(script.Parent.Actions)
+local Actions = require(shared:WaitForChild("Actions"))
 local PlayerData = require(script.Parent.PlayerData)
 local Seating = require(script.Parent.Seating)
 
