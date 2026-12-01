@@ -17,6 +17,8 @@ local Link = require(script.Parent:WaitForChild("Link"))
 local TableView = require(script.Parent:WaitForChild("Table"))
 local TableOptions = require(script.Parent:WaitForChild("Table"):WaitForChild("TableOptions"))
 local Words = require(script.Parent:WaitForChild("Words"))
+local Perks = require(shared:WaitForChild("Perks"))
+local PeekRemote = shared:WaitForChild("Remotes"):WaitForChild("Peek") :: RemoteEvent
 
 type Card = Types.Card
 type View = Types.View
@@ -34,6 +36,10 @@ local COACH_NUDGE = "Try the move the coach describes."
 
 local view: View? = nil
 local names: { string } = {}
+local perksOn = true -- perks may be used at this table (the table's choice before the deal)
+local peeking = false -- you pressed PEEK and are choosing which face-down card to look at
+local peeked = false -- you have had your peek this game
+local render: () -> ()
 local selected: { [number]: boolean } = {} -- card ids pulled out (play) or saved (setup)
 local playsMade = 0
 local setupToken = 0
@@ -105,6 +111,31 @@ local function renderCaption(current: View)
 	Hud.setCaption(Words.caption(current, names, playsMade))
 end
 
+-- Offers the peek perk when there is one to use: perks on at this table, a real game in
+-- play, a face-down card of yours on the table, and no peek made yet this game.
+local function renderPeek(current: View)
+	local me = current.players[current.you or 0]
+	local hasDown = false
+	for _, present in ipairs(if me then me.downs else {}) do
+		hasDown = hasDown or present
+	end
+	local offered = perksOn and not Link.isLocal() and current.phase == "play" and hasDown and not peeked
+	TableView.choosingSlot = offered and peeking
+	if not offered then
+		peeking = false
+		TableOptions.offerPeek(nil, nil)
+		return
+	end
+	local label = if peeking then "CANCEL" else ("PEEK · %d"):format(Perks.PEEK_PRICE)
+	TableOptions.offerPeek(label, function()
+		peeking = not peeking
+		if peeking then
+			Hud.note("Tap one of your face-down cards to look at it.")
+		end
+		render()
+	end)
+end
+
 -- Arrows over what to tap, and the plate over the pile saying what its top card accepts.
 -- A practice game points at exactly the move its coach describes; a real game points only
 -- at the pile when taking it is the one thing you can do, and labels the pile while you
@@ -144,6 +175,17 @@ local function renderGuide(current: View)
 	elseif myTurn and playing then
 		pointers.pile = current.canPickUp and not current.mustFlip and #(current.legalRanks or {}) == 0
 	end
+	if peeking then
+		-- choosing a card to peek at: point at your face-down cards
+		local me = current.players[current.you or 0]
+		local slots: { number } = {}
+		for slot, present in ipairs(if me then me.downs else {}) do
+			if present then
+				table.insert(slots, slot)
+			end
+		end
+		pointers.slots = slots
+	end
 	local practising = Link.isLocal()
 	local showTag = playing
 		and not current.mustFlip
@@ -153,11 +195,12 @@ local function renderGuide(current: View)
 	TableView.guide(pointers)
 end
 
-local function render()
+function render()
 	local current = view
 	if current then
 		renderHand(current)
 		renderCaption(current)
+		renderPeek(current)
 		renderGuide(current)
 	end
 end
@@ -213,8 +256,12 @@ local function showWaiting(meta: TableMeta)
 		end
 	end
 	local houseFills = meta.houseFills ~= false
-	TableOptions.show(true, houseFills, function(wanted: boolean)
+	perksOn = meta.perks ~= false
+	peeking, peeked = false, false
+	TableOptions.show(houseFills, perksOn, function(wanted: boolean)
 		Link.send("house", wanted)
+	end, function(wanted: boolean)
+		Link.send("perks", wanted)
 	end)
 	if not houseFills and others == 0 then
 		Hud.setCaption("FRIENDS ONLY", "The deal needs one more player.")
@@ -244,6 +291,7 @@ local function show(update: Update)
 		view = nil
 		Hud.setVisible(false)
 		TableOptions.hide()
+		TableOptions.offerPeek(nil, nil)
 		return
 	end
 	local model = workspace:WaitForChild(meta.tableName, TABLE_WAIT_SECONDS)
@@ -263,6 +311,7 @@ local function show(update: Update)
 		return
 	end
 	TableOptions.hide() -- the choice is made once the cards are out
+	perksOn = meta.perks ~= false
 	local previous = view
 	if previous and #update.events > 0 then
 		local ok, problem = pcall(function()
@@ -274,6 +323,7 @@ local function show(update: Update)
 	end
 	if newView.phase == "setup" and (not previous or previous.phase ~= "setup") then
 		TableView.deal(newView)
+		peeking, peeked = false, false -- a new game, a new peek
 	end
 	view = newView
 	selected = {}
@@ -297,12 +347,26 @@ Link.onState(function(newView: View?, events: { GameEvent }?, newNames: { string
 	task.spawn(processQueue)
 end)
 
+-- The server showing you the face-down card you paid to look at.
+PeekRemote.OnClientEvent:Connect(function(slot: unknown, card: unknown)
+	if typeof(slot) == "number" and typeof(card) == "table" then
+		peeked = true
+		TableView.showPeek(slot, card :: Card, Perks.PEEK_SECONDS)
+		render()
+	end
+end)
+
 -- A refused action: put the table back the way the server says it is.
 Link.onRejected(function(reason: string)
 	if reason == "NeedTwoPlayers" then
 		return -- the caption already says so; there is no game to redraw
 	elseif reason == "Coach" then
 		Hud.note(COACH_NUDGE) -- a practice game wanted a different move
+	elseif reason == "NoChips" then
+		Hud.note(("A peek costs %d chips."):format(Perks.PEEK_PRICE))
+	elseif reason == "PeekUsed" then
+		peeked = true
+		Hud.note("You have used your peek this game.")
 	end
 	selected = {}
 	render()
@@ -425,7 +489,11 @@ end
 
 TableView.onDownTapped = function(slot: number)
 	local current = view
-	if current and isMyTurn(current) and current.mustFlip then
+	if current and peeking then
+		peeking = false
+		Link.send("peek", slot)
+		render()
+	elseif current and isMyTurn(current) and current.mustFlip then
 		Link.send("flip", slot)
 	end
 end

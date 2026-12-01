@@ -303,6 +303,18 @@ function PlayerData.addChips(player: Player, amount: number, note: ProfileNote?)
 	end
 end
 
+-- Takes chips for something bought at the table. False (and nothing taken) if the
+-- player's profile is not loaded or does not hold that many.
+function PlayerData.spendChips(player: Player, amount: number): boolean
+	local session = sessions[player]
+	if not session or amount < 0 or session.profile.chips < amount then
+		return false
+	end
+	session.profile.chips -= amount
+	tell(player, session, nil)
+	return true
+end
+
 -- Today, as a day number. A field so the tests can move the calendar.
 function PlayerData.today(): number
 	return Catalog.dayOf(os.time())

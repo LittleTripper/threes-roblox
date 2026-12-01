@@ -28,6 +28,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local shared = ReplicatedStorage:WaitForChild("Threes")
 local Types = require(shared:WaitForChild("Types"))
+local Layout = require(shared:WaitForChild("TableLayout"))
 
 local Animals = require(script.Animals)
 local CardFactory = require(script.CardFactory)
@@ -60,6 +61,10 @@ local SPREAD_PER_ROW = 8 -- looking through the pile: cards per row,
 local SPREAD_SECONDS = 2.6 -- and how long it stays fanned out
 local SPREAD = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
+local PEEK_LIFT = 1.1 -- studs a peeked card rises
+local PEEK_TILT = math.rad(24) -- and tips toward you
+local PEEK_RISE = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
 local Table = {}
 
 local wasYourTurn = false -- so the turn cue sounds once, when the turn comes round to you
@@ -72,6 +77,9 @@ Table.onDownTapped = nil :: ((slot: number) -> ())?
 Table.onDeckTapped = nil :: (() -> ())?
 Table.onPileTapped = nil :: (() -> ())?
 Table.onMissTapped = nil :: (() -> ())? -- a tap that hit nothing
+-- While true, a tap on any of your three table stacks (saved card on top or not) is
+-- reported as a tap on the face-down card there, ahead of anything else.
+Table.choosingSlot = false
 
 local camera = workspace.CurrentCamera :: Camera
 
@@ -84,6 +92,27 @@ local function folderNamed(name: string): Folder
 	folder.Name = name
 	folder.Parent = workspace
 	return folder
+end
+
+local SLOT_PAD = 0.2 -- studs round a table stack that still count as a tap on it
+
+-- Which of your three table stacks a ray lands on, if any.
+local function slotOn(ray: Ray): number?
+	for slot = 1, 3 do
+		local pose = Scene.slotPose(Scene.you, slot, false)
+		local drop = ray.Direction.Y
+		if math.abs(drop) > 1e-4 then
+			local reach = (pose.Position.Y - ray.Origin.Y) / drop
+			if reach > 0 then
+				local at = pose:PointToObjectSpace(ray.Origin + ray.Direction * reach)
+				local half = Layout.CARD_SIZE / 2
+				if math.abs(at.X) <= half.X + SLOT_PAD and math.abs(at.Z) <= half.Z + SLOT_PAD then
+					return slot
+				end
+			end
+		end
+	end
+	return nil
 end
 
 ----------------------------------------------------------------------
@@ -324,6 +353,35 @@ function Table.guide(pointers: Pointers)
 	Guide.tag(pointers.tag)
 end
 
+-- Shows you one of your own face-down cards for a while: a copy of it rises from its
+-- place, face toward you, and is gone again. The card itself stays face down.
+function Table.showPeek(slot: number, card: Card, seconds: number)
+	if not Scene.entered then
+		return
+	end
+	local rest = Scene.slotPose(Scene.you, slot, true)
+	local part = CardFactory.new(card, true)
+	part.CFrame = rest
+	part.Parent = Scene.fxFolder
+	local shown = CFrame.new(rest.Position + Vector3.new(0, PEEK_LIFT, 0))
+		* Scene.yourFrame().Rotation
+		* CFrame.Angles(PEEK_TILT, 0, 0)
+		* CFrame.Angles(0, Scene.FACE_YAW, 0)
+	TweenService:Create(part, PEEK_RISE, { CFrame = shown }):Play()
+	task.delay(seconds, function()
+		if part.Parent then
+			local back = TweenService:Create(part, PEEK_RISE, { CFrame = rest })
+			back.Completed:Once(function()
+				part:Destroy()
+			end)
+			back:Play()
+			task.delay(PEEK_RISE.Time + 0.5, function()
+				part:Destroy() -- whether or not the tween finished
+			end)
+		end
+	end)
+end
+
 function Table.shakeCard(cardId: number)
 	Hand.shake(cardId)
 end
@@ -407,6 +465,14 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
 		return
 	end
 	local ray = camera:ScreenPointToRay(input.Position.X, input.Position.Y)
+	if Table.choosingSlot then
+		-- one of your three table stacks is being chosen: they come before the hand
+		local slot = slotOn(ray)
+		if slot and Table.onDownTapped then
+			Table.onDownTapped(slot)
+			return
+		end
+	end
 	local cardId, where = Hand.cardAt(ray)
 	if cardId and where then
 		if Table.onCardTapped then

@@ -141,6 +141,18 @@ return function(): Report
 		expect(store.data[KEY].version == 1, "first save is version 1")
 	end)
 
+	test("chips can be spent, but never more than are held", function()
+		local store = pretendStore()
+		local data, player = freshData(store), pretendPlayer()
+		expect(data.spendChips(player, 1) == false, "nothing to spend before the profile is loaded")
+		data.load(player)
+		expect(data.spendChips(player, START + 1) == false, "more than held is refused")
+		expect(data.get(player).chips == START, "a refused spend takes nothing")
+		expect(data.spendChips(player, -5) == false, "a negative spend is refused")
+		expect(data.spendChips(player, START) == true, "exactly what is held can be spent")
+		expect(data.get(player).chips == 0, "and leaves nothing")
+	end)
+
 	test("what one visit saves, the next visit loads", function()
 		local store = pretendStore()
 		local first, player = freshData(store), pretendPlayer()

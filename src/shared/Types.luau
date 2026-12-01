@@ -161,6 +161,7 @@ export type TableMeta = {
 	waiting: boolean?,
 	seats: { SeatInfo }?,
 	houseFills: boolean?, -- empty seats will be played by the house animals
+	perks: boolean?, -- perks may be used at this table
 	left: boolean?,
 }
 

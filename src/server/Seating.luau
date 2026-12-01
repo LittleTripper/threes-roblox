@@ -46,6 +46,7 @@ export type GameTable = {
 	seats: { SeatRecord },
 	state: GameState?,
 	houseFills: boolean, -- the next game gives empty seats to the house animals
+	perks: boolean, -- perks (see Perks) may be used at this table
 	dealPending: boolean, -- a deal-anyway timer is running (see dealAnywayLater)
 	token: {}?, -- identity of the running game; replaced or cleared to stop its loop
 }
@@ -100,6 +101,7 @@ function Seating.sendTo(T: GameTable, p: number, events: { GameEvent }?)
 		waiting = state == nil,
 		seats = seats,
 		houseFills = T.houseFills,
+		perks = T.perks,
 	}
 	State:FireClient(player, if state then Rules.viewFor(state, p) else nil, visible, names, meta)
 end

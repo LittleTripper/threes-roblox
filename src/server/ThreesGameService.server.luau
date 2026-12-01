@@ -23,6 +23,7 @@ local Types = require(shared.Types)
 local Actions = require(shared:WaitForChild("Actions"))
 local PlayerData = require(script.Parent.PlayerData)
 local Seating = require(script.Parent.Seating)
+local TablePerks = require(script.Parent.TablePerks)
 
 type GameState = Types.GameState
 type TableMeta = Types.TableMeta
@@ -31,6 +32,7 @@ local remotes = shared:WaitForChild("Remotes")
 local Action = remotes:WaitForChild("Action") :: RemoteEvent
 local State = remotes:WaitForChild("State") :: RemoteEvent
 local Rejected = remotes:WaitForChild("Rejected") :: RemoteEvent
+local Peek = remotes:WaitForChild("Peek") :: RemoteEvent
 
 local template = ServerStorage:WaitForChild("ThreesTableTemplate") :: Model
 
@@ -75,7 +77,8 @@ local function payOut(T: GameTable, winner: number)
 		local player = seat.player
 		if player then
 			local won = p == winner
-			local chips = Catalog.PAY_FOR_PLAYING + (if won then Catalog.PAY_FOR_WINNING else 0)
+			local base = Catalog.PAY_FOR_PLAYING + (if won then Catalog.PAY_FOR_WINNING else 0)
+			local chips = TablePerks.pay(player, base)
 			PlayerData.addChips(player, chips, { earned = chips, won = won })
 		end
 	end
@@ -217,6 +220,7 @@ local function unsit(player: Player)
 	end
 	if Seating.humanCount(T) == 0 then
 		T.houseFills = true -- the next friend to sit finds the table as it always starts
+		T.perks = true
 		backToWaiting(T) -- nobody left to play: clear the table
 	else
 		Seating.refreshSeats(T) -- mid-game, the house takes over the empty seat
@@ -281,6 +285,7 @@ local function makeTable(index: number, spot: Vector3): GameTable
 		seats = {},
 		state = nil,
 		houseFills = true,
+		perks = true,
 		dealPending = false,
 		token = nil,
 	}
@@ -330,6 +335,7 @@ end
 for index, spot in ipairs(TABLE_SPOTS) do
 	tables[index] = makeTable(index, spot)
 end
+TablePerks.start()
 
 ----------------------------------------------------------------------
 -- player actions
@@ -372,6 +378,27 @@ Action.OnServerEvent:Connect(function(player: Player, kind: unknown, payload: un
 				seat.ready = false -- a changed table is agreed to afresh
 			end
 			Seating.broadcast(T)
+		end
+		return
+	elseif kind == "perks" then
+		-- likewise whether perks (see Perks) may be used in the next game
+		if T.state == nil and typeof(payload) == "boolean" and payload ~= T.perks then
+			T.perks = payload
+			for _, seat in ipairs(T.seats) do
+				seat.ready = false
+			end
+			Seating.broadcast(T)
+		end
+		return
+	elseif kind == "peek" then
+		local state = T.state
+		if state and typeof(payload) == "number" then
+			local card, refused = TablePerks.peek(state, T.perks, p, player, payload)
+			if card then
+				Peek:FireClient(player, payload, card)
+			else
+				Rejected:FireClient(player, refused or "NoSuchCard")
+			end
 		end
 		return
 	elseif kind == "ready" then
