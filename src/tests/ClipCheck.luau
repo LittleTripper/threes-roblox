@@ -6,7 +6,8 @@
 		print(report.clashes, report.groups)
 
 	Run from the Studio command bar after rebuilding the map. Two faces flicker when they
-	look the same way, lie on (nearly) the same plane, overlap, and look different. This
+	look the same way, lie on (nearly) the same plane, overlap, and look different (two
+	parts of the same textured material count as different: their grain does not line up). This
 	walks every part of the lobby and the card tables and reports each such pair that can
 	actually be seen. A clean map reports 0 clashes.
 
@@ -50,8 +51,12 @@ local function planeAxes(normal: Vector3): (Vector3, Vector3)
 	return u, normal:Cross(u).Unit
 end
 
+-- Two faces on one plane show as flicker unless they look exactly alike. Plain smooth
+-- parts of one colour do; anything with a grain (wood, stone, leather, metal) does not,
+-- even against itself, because each part lays its texture from its own corner.
 local function looksDifferent(a: BasePart, b: BasePart): boolean
-	return a.Color ~= b.Color or a.Material ~= b.Material or a.MaterialVariant ~= b.MaterialVariant
+	local alike = a.Color == b.Color and a.Material == b.Material and a.MaterialVariant == b.MaterialVariant
+	return not (alike and a.Material == Enum.Material.SmoothPlastic)
 end
 
 -- Is the point inside this block or cylinder?

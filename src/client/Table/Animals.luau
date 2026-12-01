@@ -160,7 +160,7 @@ function Animals.step(dt: number, yourEye: Vector3)
 				lift = react.lift,
 				lean = react.lean,
 				sway = math.rad(1.2) * sway,
-				nod = breathe * 0.025,
+				nod = breathe * 0.025 + (react.nod or 0),
 				yaw = animal.yaw + (react.yaw or 0),
 				pitch = animal.pitch + (react.pitch or 0),
 				tilt = math.rad(2.5) * sway + (react.tilt or 0),

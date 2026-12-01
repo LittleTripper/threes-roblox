@@ -2,13 +2,13 @@
 --[[
 	Lesson — the practice game, move by move.
 
-	A new player is walked through a game against one house animal. The cards are
-	fixed, so every move below is known in advance; each has a title and a sentence or
-	two saying what to do and why. The lesson is in two parts: the start of a game,
+	A new player is walked through a game by the house animal they are playing, who
+	talks them through it. The cards are fixed, so every move below is known in
+	advance; each has a short title and what the animal says: what to do, and why. The lesson is in two parts: the start of a game,
 	then (skipping ahead) the end of one.
 
 	Steps:
-		who = "coach"   words only; the player presses the button to go on
+		who = "coach"   talk only; the player presses the button to go on
 		who = "you"     the player must make this move (nothing else is accepted)
 		who = "them"    the opponent makes this move after a pause
 	Moves: "save" (choose saved cards), "play", "pickup", "flip". `ranks` are the
@@ -41,7 +41,7 @@ Lesson.steps = {
 		who = "coach",
 		part = 1,
 		title = "A PRACTICE GAME",
-		say = "You are playing Bruno. The aim is to get rid of all your cards before he does. Each step tells you what to do, and why.",
+		say = "Hello! I'm Bruno. Let's play a hand together, and I'll show you how Threes works. The aim is to get rid of all your cards before I do.",
 		button = "START",
 	},
 	{
@@ -49,108 +49,108 @@ Lesson.steps = {
 		act = "save",
 		ranks = { A, 10, 2 },
 		title = "SAVE THREE CARDS",
-		say = "You have six cards. Three are put aside for the end of the game, so save your best: the ace, the 10 and the 2. Tap each one.",
+		say = "You have six cards. Three get put aside for the end of the game, so save your best ones: the ace, the 10 and the 2. Tap each of them.",
 	},
 	{
 		who = "you",
 		act = "play",
 		ranks = { 3 },
 		title = "THE LOWEST CARD STARTS",
-		say = "Whoever holds the lowest card goes first, and that is your 3. Tap it to pull it out, then tap it again to play it.",
+		say = "Whoever holds the lowest card goes first, and that's your 3. Tap it to pull it out, then tap it again to play it.",
 	},
 	{
 		who = "them",
 		act = "play",
 		ranks = { 4 },
 		title = "BRUNO'S TURN",
-		say = "Each card must be as high as the one before it, or higher. Bruno plays a 4. After a turn, you draw back up to three cards.",
+		say = "My turn. Each card has to be as high as the one before it, or higher, so I'll play a 4. After every turn we draw back up to three cards.",
 	},
 	{
 		who = "you",
 		act = "play",
 		ranks = { 6 },
 		title = "AS HIGH, OR HIGHER",
-		say = "The pile shows a 4. Your 6 and your 8s would all do. Play the lowest card that works and keep the high ones for later: play the 6.",
+		say = "The pile shows my 4. Your 6 and your 8s would all work. Play the lowest card that works and keep the high ones for later. Go on, play the 6.",
 	},
 	{
 		who = "them",
 		act = "play",
 		ranks = { 7 },
 		title = "A SPECIAL CARD: THE 7",
-		say = "Bruno plays a 7. After a 7, the next card must be a 7 or lower.",
+		say = "Here's a special card: a 7. After a 7, the next card has to be a 7 or lower. Ha!",
 	},
 	{
 		who = "you",
 		act = "play",
 		ranks = { 2 },
 		title = "A SPECIAL CARD: THE 2",
-		say = "Your 8s are too high to follow a 7. But a 2 goes on anything, and whoever is next may then play anything. Play the 2.",
+		say = "Your 8s are too high to follow my 7. But a 2 goes on anything, and then I can play anything too. Play your 2.",
 	},
 	{
 		who = "them",
 		act = "play",
 		ranks = { J },
 		title = "BRUNO'S TURN",
-		say = "After your 2, Bruno may play anything. He plays a jack.",
+		say = "Thank you! After a 2 I can play whatever I like, so here is a jack.",
 	},
 	{
 		who = "you",
 		act = "play",
 		ranks = { 10 },
 		title = "A SPECIAL CARD: THE 10",
-		say = "Your 8s cannot beat a jack. A 10 goes on anything, clears the whole pile, and gives you another turn. Play the 10.",
+		say = "Your 8s can't beat my jack. But a 10 goes on anything, clears the whole pile, and gives you another turn. Play the 10!",
 	},
 	{
 		who = "you",
 		act = "play",
 		ranks = { 8, 8 },
 		title = "TWO AT ONCE",
-		say = "The pile is empty, so anything goes. Cards of the same number can be played together. Tap both 8s to pull them out, then tap one of them again.",
+		say = "The pile is empty, so anything goes. Cards of the same number can go down together. Tap both 8s to pull them out, then tap one of them again.",
 	},
 	{
 		who = "them",
 		act = "play",
 		ranks = { 9 },
 		title = "BRUNO'S TURN",
-		say = "Bruno plays a 9 on your 8s.",
+		say = "Two at once. Nicely done! I'll put a 9 on them.",
 	},
 	{
 		who = "you",
 		act = "play",
 		ranks = { Q },
 		title = "ONLY ONE CARD WORKS",
-		say = "Your 4 and your 5 are too low to follow a 9. Play the queen.",
+		say = "Your 4 and your 5 are too low to follow a 9. Only your queen will do, so play it.",
 	},
 	{
 		who = "them",
 		act = "pickup",
 		title = "BRUNO TAKES THE PILE",
-		say = "Bruno has nothing as high as a queen, so he must take the whole pile into his hand. Making the other player pick up is how you get ahead.",
+		say = "Oh no. I have nothing as high as a queen, so I have to take the whole pile into my hand. Making the other player pick up is how you get ahead.",
 	},
 	{
 		who = "you",
 		act = "play",
 		ranks = { 4 },
 		title = "AN EMPTY PILE",
-		say = "You may play anything. Get rid of a low card while you can: play the 4.",
+		say = "Now you may play anything. Get rid of a low card while you can: play the 4.",
 	},
 	{
 		who = "them",
 		act = "play",
 		ranks = { Q },
 		title = "BRUNO'S TURN",
-		say = "Bruno plays the queen he picked up.",
+		say = "I'll play the queen I just picked up.",
 	},
 	{
 		who = "you",
 		act = "pickup",
 		title = "WHEN YOU CANNOT PLAY",
-		say = "Nothing in your hand is as high as a queen, so you must take the pile. Tap it. It happens to everyone, and you can play those cards again later.",
+		say = "Now it's your turn to be stuck. Nothing in your hand is as high as a queen, so you must take the pile. Tap it. It happens to everyone, and you can play those cards again later.",
 	},
 	{
 		who = "coach",
 		title = "NOW, THE END OF A GAME",
-		say = "That is most of Threes. Next, skip ahead to the end of a game, when the deck has run out and the cards you saved come into play.",
+		say = "That's most of Threes! Now let's skip ahead to the end of a game, when the deck has run out and the cards you saved come into play.",
 		button = "CONTINUE",
 	},
 	{
@@ -166,20 +166,20 @@ Lesson.steps = {
 		act = "play",
 		ranks = { J },
 		title = "BRUNO'S TURN",
-		say = "Bruno plays a jack.",
+		say = "I'll play a jack.",
 	},
 	{
 		who = "you",
 		act = "play",
 		ranks = { K },
 		title = "YOUR SAVED CARDS",
-		say = "These are the cards you saved at the start. Beat the jack with your king.",
+		say = "These are the cards you saved at the start. Beat my jack with your king.",
 	},
 	{
 		who = "them",
 		act = "pickup",
 		title = "BRUNO TAKES THE PILE",
-		say = "Bruno cannot beat a king, so he picks up.",
+		say = "I can't beat a king, so I pick up again.",
 	},
 	{
 		who = "you",
@@ -193,7 +193,7 @@ Lesson.steps = {
 		act = "play",
 		ranks = { 5 },
 		title = "BRUNO'S TURN",
-		say = "Bruno plays a 5.",
+		say = "Here's a 5.",
 	},
 	{
 		who = "you",
@@ -207,39 +207,39 @@ Lesson.steps = {
 		act = "flip",
 		ranks = { 7 },
 		title = "THE FACE-DOWN CARDS",
-		say = "Your hand and your saved cards are gone. Only the three face-down cards are left, and nobody knows what they are. Tap one to turn it over.",
+		say = "Your hand and your saved cards are gone. Only the three face-down cards are left, and neither of us knows what they are. Tap one to turn it over.",
 	},
 	{
 		who = "them",
 		act = "play",
 		ranks = { 6 },
 		title = "BRUNO'S TURN",
-		say = "It was a 7, so Bruno must play a 7 or lower. He plays a 6.",
+		say = "It was a 7, so I have to play a 7 or lower. Here's a 6.",
 	},
 	{
 		who = "you",
 		act = "flip",
 		ranks = { A },
 		title = "TURN ANOTHER",
-		say = "Tap another face-down card. If it is high enough it is played. If it is too low, you take the pile.",
+		say = "Tap another face-down card. If it's high enough, it gets played. If it's too low, you take the pile.",
 	},
 	{
 		who = "them",
 		act = "pickup",
 		title = "BRUNO TAKES THE PILE",
-		say = "An ace! Bruno cannot beat it, so he picks up.",
+		say = "An ace! I can't beat that. I have to pick up.",
 	},
 	{
 		who = "you",
 		act = "flip",
 		ranks = { Q },
 		title = "ONE CARD LEFT",
-		say = "Turn your last card to win.",
+		say = "One card left. Turn it over to win!",
 	},
 	{
 		who = "coach",
 		title = "YOU WIN!",
-		say = "The first player out of cards wins. You are ready: walk into the club and sit at any table to play.",
+		say = "You win! The first player out of cards wins the game. You're ready: walk into the club and sit at any table. Good luck!",
 		button = "FINISH",
 	},
 } :: { Step }

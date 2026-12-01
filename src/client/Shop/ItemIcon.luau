@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Vide = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Vide"))
 local Looks = require(ReplicatedStorage:WaitForChild("Threes"):WaitForChild("Looks"))
 
+local ModelWindow = require(script.Parent.Parent.Ui.ModelWindow)
 local Theme = require(script.Parent.Parent.Ui.Theme)
 local watch = require(script.Parent.Parent.Ui.watch)
 
@@ -36,7 +37,6 @@ export type Props = {
 	size: UDim2,
 }
 
-local FIELD_OF_VIEW = 30
 local SUIT_CELL = Vector2.new(256, 256) -- one picture of the suits sheet
 
 -- Each returns what it built and how to fade it (0 solid .. 1 unseen).
@@ -75,19 +75,7 @@ end
 
 -- A little window onto one model, looked at from `from` toward `at`.
 local function window(model: Model, from: Vector3, at: Vector3): Built
-	local viewport = Instance.new("ViewportFrame")
-	viewport.Size = UDim2.fromScale(1, 1)
-	viewport.BackgroundTransparency = 1
-	viewport.ZIndex = 2
-	viewport.Ambient = Color3.fromRGB(190, 180, 170)
-	viewport.LightColor = Color3.fromRGB(255, 244, 226)
-	viewport.LightDirection = Vector3.new(0.4, -1, 0.6)
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = FIELD_OF_VIEW
-	camera.CFrame = CFrame.lookAt(from, at)
-	camera.Parent = viewport
-	viewport.CurrentCamera = camera
-	model.Parent = viewport
+	local viewport = ModelWindow(model, from, at)
 	return {
 		instance = viewport,
 		fade = function(transparency: number)

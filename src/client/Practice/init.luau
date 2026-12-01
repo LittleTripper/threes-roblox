@@ -5,8 +5,8 @@
 		Practice.run()      -- yields until the lesson is finished or left
 
 	The player is sat at a table of their own (a copy only they can see, set apart
-	from the club) opposite one house animal, and walked through the moves in Lesson:
-	what to do each turn, and why. The cards are fixed, so the lesson is the same
+	from the club) opposite one house animal, who talks them through the moves in
+	Lesson: what to do each turn, and why. The cards are fixed, so the lesson is the same
 	every time.
 
 	It plays on the real table screen. This module stands in for the server (see
@@ -25,6 +25,7 @@ local Types = require(shared:WaitForChild("Types"))
 local Vide = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Vide"))
 
 local Link = require(script.Parent.Link)
+local TableView = require(script.Parent.Table)
 local CoachCard = require(script.CoachCard)
 local Game = require(script.Game)
 local Lesson = require(script.Lesson)
@@ -39,7 +40,8 @@ local TABLE_NAME = "ThreesPractice"
 local APART = Vector3.new(0, -400, 0) -- where the copy stands: well away from the club
 local TABLE_WAIT_SECONDS = 8
 local LAMP_HEIGHT = 9 -- studs over the felt
-local THEIR_PAUSE = 2.2 -- seconds to read what the opponent is about to do
+local THEIR_PAUSE = 0.7 -- seconds between the opponent finishing speaking and making its move
+local LONGEST_SPEECH = 14 -- seconds: the move is made anyway if a speech somehow never ends
 local AFTER_MOVE = 1.3 -- and to watch a move land before the next words
 local SETTLE = 0.6
 local START_ATTRIBUTE = "PracticeStep"
@@ -55,6 +57,7 @@ local running = false
 local finished: BindableEvent? = nil
 local state: GameState? = nil
 local index = 0
+local spoken = 0 -- the last step whose speech has been said in full
 local token = 0 -- changes whenever the lesson moves on or ends, so late timers do nothing
 
 ----------------------------------------------------------------------
@@ -126,7 +129,13 @@ function advance()
 		Link.coach = coachFor(step)
 		push() -- lights the cards the coach means
 	elseif step.who == "them" then
-		task.delay(THEIR_PAUSE, function()
+		task.spawn(function()
+			-- the animal says what it is about to do, then does it
+			local waited = 0
+			while running and token == mine and spoken ~= index and waited < LONGEST_SPEECH do
+				waited += task.wait(0.1)
+			end
+			task.wait(THEIR_PAUSE)
 			if running and token == mine then
 				theirMove(step)
 				task.wait(AFTER_MOVE)
@@ -268,6 +277,14 @@ function Practice.run()
 			return CoachCard({
 				shown = shown,
 				words = words,
+				speaker = Lesson.OPPONENT,
+				speakerName = Lesson.OPPONENT_NAME,
+				onTalk = function()
+					TableView.react(THEM, "talk") -- the animal at the table bobs its head as it speaks
+				end,
+				onSpoken = function(step: number)
+					spoken = step
+				end,
 				onButton = function()
 					local step = Lesson.steps[index]
 					if running and step and step.who == "coach" then

@@ -18,7 +18,7 @@ local practice = StarterPlayer:WaitForChild("StarterPlayerScripts"):WaitForChild
 local Game = require(practice:WaitForChild("Game"))
 local Lesson = require(practice:WaitForChild("Lesson"))
 
-local SENTENCE_END = "[%.!]$"
+local SENTENCE_END = "[%.!?]$"
 
 return function(): Report
 	local report: Report = { passed = 0, failed = 0, failures = {} }

@@ -13,9 +13,10 @@
 
 local SoundService = game:GetService("SoundService")
 
-export type SoundName = "click" | "tab" | "coin" | "whoosh" | "deny" | "pop"
+export type SoundName = "click" | "tab" | "coin" | "whoosh" | "deny" | "pop" | "voice"
 
-type Spec = { id: string, volume: number, speed: number? }
+-- `clip`: only this many seconds from the start of the sound are played
+type Spec = { id: string, volume: number, speed: number?, clip: number? }
 
 local SOUNDS: { [SoundName]: Spec } = {
 	click = { id = "rbxasset://sounds/clickfast.wav", volume = 0.35 },
@@ -24,6 +25,9 @@ local SOUNDS: { [SoundName]: Spec } = {
 	whoosh = { id = "rbxasset://sounds/swoosh.wav", volume = 0.18 },
 	deny = { id = "rbxasset://sounds/bass.wav", volume = 0.4, speed = 1.4 },
 	pop = { id = "rbxasset://sounds/snap.mp3", volume = 0.3, speed = 1.2 },
+	-- one syllable of a character talking: the very start of a ping, so it is a short
+	-- blip; played again and again at a pitch each letter picks
+	voice = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.22, speed = 0.62, clip = 0.085 },
 }
 local LONGEST_SECONDS = 6 -- a copy that never finished loading is removed after this
 
@@ -38,6 +42,10 @@ for name, spec in SOUNDS do
 	sound.SoundId = spec.id
 	sound.Volume = spec.volume
 	sound.PlaybackSpeed = spec.speed or 1
+	if spec.clip then
+		sound.PlaybackRegionsEnabled = true
+		sound.PlaybackRegion = NumberRange.new(0, spec.clip)
+	end
 	sound.Parent = folder
 	templates[name] = sound
 end

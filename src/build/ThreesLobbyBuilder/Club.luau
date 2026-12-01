@@ -36,6 +36,7 @@ local AISLE = 6 -- the aisle is this wide either side of the middle
 local BAY_DEPTH = DEPTH / 2
 local OPENING = 10 -- width of the way into a bay
 local DOOR_HALF, DOOR_TOP = 7, 11.5
+local DOOR_HEAD = 0.8 -- how tall the board over the door is
 local FIRESIDE_GAP = 3.6 -- studs the aisle runner stops before the wall end, clear of the fireside rug
 local PILASTER_TOP = 13 -- the stone uprights beside the door
 local FACE_HEIGHT = 30 -- the front the square sees is taller than the room behind it
@@ -140,8 +141,8 @@ local function shell(parent: Instance)
 		Kit.block(
 			parent,
 			"Beam",
-			Vector3.new(1.3, 0.9, DEPTH),
-			Vector3.new(sx * AISLE, Kit.FLOOR_Y + h - 0.45, midZ),
+			Vector3.new(1.3, 1.3, DEPTH), -- deeper than the beams it carries, so their undersides differ
+			Vector3.new(sx * AISLE, Kit.FLOOR_Y + h - 0.65, midZ),
 			Kit.WOOD_DARK,
 			WOOD
 		)
@@ -227,8 +228,8 @@ local function face(parent: Instance)
 		Kit.block(
 			parent,
 			"DoorPost",
-			Vector3.new(0.8, DOOR_TOP, 2.6), -- proud of the wall on both sides
-			Kit.place(frame, sx * (DOOR_HALF - 0.4), DOOR_TOP / 2, -1),
+			Vector3.new(0.8, DOOR_TOP - DOOR_HEAD / 2, 2.6), -- proud of the wall on both sides; up to the head
+			Kit.place(frame, sx * (DOOR_HALF - 0.4), (DOOR_TOP - DOOR_HEAD / 2) / 2, -1),
 			Kit.WOOD_DARK,
 			WOOD
 		)
@@ -236,7 +237,7 @@ local function face(parent: Instance)
 	Kit.block(
 		parent,
 		"DoorHead",
-		Vector3.new(DOOR_HALF * 2, 0.8, 2.6),
+		Vector3.new(DOOR_HALF * 2, DOOR_HEAD, 2.6 + Kit.STEP * 2), -- sits on the posts, a step proud of them
 		Kit.place(frame, 0, DOOR_TOP, -1), -- half below the wall over the door, so their undersides differ
 		Kit.WOOD_DARK,
 		WOOD
@@ -368,7 +369,8 @@ local function bay(parent: Instance, index: number, spec: Bay)
 		Vector3.new(sx * (if spec.row == 1 then DOOR_HALF else AISLE), 0, endZ),
 		Vector3.new(sx * HALF_WIDTH, 0, endZ),
 		intoRoom,
-		spec.wall
+		spec.wall,
+		true -- it stops against the outer wall's panelling
 	)
 	Fittings.picture(model, endWall, -5, 9.6, spec.suit, spec.ink)
 	Fittings.picture(model, endWall, 5, 9.6, "3", Color3.fromRGB(150, 110, 48))

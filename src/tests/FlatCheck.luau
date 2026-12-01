@@ -58,12 +58,6 @@ local function overlap(a: Flat, b: Flat): boolean
 	return dx < a.halfX + b.halfX - SLACK and dz < a.halfZ + b.halfZ - SLACK
 end
 
--- Two lengths of the same board meeting in a corner (skirting, a rail): the same wood at
--- the same height, lapped where they meet. Known and left: see the build notes.
-local function sameRun(a: Flat, b: Flat): boolean
-	return a.part.Name == b.part.Name and a.part.Parent == b.part.Parent and a.part.Color == b.part.Color
-end
-
 local function label(part: BasePart): string
 	local parent = part.Parent
 	return (if parent then parent.Name else "?") .. "." .. part.Name
@@ -87,7 +81,7 @@ return function(): Report
 		end
 		for j = i + 1, #flats do
 			local a, b = flats[i], flats[j]
-			if math.abs(a.top - b.top) < TOO_CLOSE and not sameRun(a, b) and overlap(a, b) then
+			if math.abs(a.top - b.top) < TOO_CLOSE and overlap(a, b) then
 				clashes += 1
 				local key = label(a.part) .. " ~ " .. label(b.part)
 				pairs[key] = (pairs[key] or 0) + 1

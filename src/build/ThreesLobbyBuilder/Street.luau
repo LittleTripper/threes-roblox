@@ -21,6 +21,7 @@ local WINDOW_GLOW = Color3.fromRGB(176, 112, 54) -- neon: kept dim so windows gl
 local CURTAIN = Color3.fromRGB(96, 40, 36)
 local WATER = Color3.fromRGB(70, 150, 190)
 local DEPTH = 8 -- how far a house front reaches back from the square
+local LEAST_FOOTING = 1 -- studs: a shorter length of footing beside a door is left out
 
 export type Front = {
 	width: number,
@@ -350,7 +351,7 @@ function Street.front(parent: Instance, frame: CFrame, x: number, spec: Front, s
 	local footingOut = 0.35
 	for _, piece in { { x - w / 2 + Kit.STEP, doorX - 2.05 }, { doorX + 2.05, x + w / 2 - Kit.STEP } } do
 		local from, to = piece[1], piece[2]
-		if to - from > 0.2 then
+		if to - from > LEAST_FOOTING then
 			Kit.block(
 				model,
 				"Footing",
@@ -435,13 +436,17 @@ function Street.fountain(parent: Instance, at: Vector3): Model
 	Kit.post(model, "Basin", 14, 1.6, at + Vector3.new(0, 1.3, 0), Kit.STONE, stone, true)
 	-- the rim, as a ring of coping stones
 	local stones = 20
+	local rimMiddle, stoneDepth = 6.6, 1.1
+	-- each stone is as wide as the ring is round at its inner edge: they touch there and
+	-- open into joints toward the outside, and no two lie through each other
+	local stoneWidth = 2 * (rimMiddle - stoneDepth / 2) * math.tan(math.pi / stones)
 	for i = 1, stones do
 		local turn = CFrame.new(at) * CFrame.Angles(0, i * 2 * math.pi / stones, 0)
 		Kit.block(
 			model,
 			"Coping",
-			Vector3.new(2.3, 0.5, 1.1),
-			turn * CFrame.new(0, 2.3, 6.6),
+			Vector3.new(stoneWidth, 0.5, stoneDepth),
+			turn * CFrame.new(0, 2.3, rimMiddle),
 			Kit.STONE:Lerp(Color3.new(1, 1, 1), 0.08),
 			stone
 		)
@@ -554,7 +559,15 @@ function Street.gate(parent: Instance, frame: CFrame, width: number)
 		local x = -(width - 6.6) / 2 + i * (width - 6.6) / bars -- clear of the piers
 		Kit.block(model, "GateBar", Vector3.new(0.2, 10, 0.2), Kit.place(frame, x, 5, -1.5), Kit.IRON, METAL)
 	end
-	Kit.block(model, "GateRail", Vector3.new(width - 6, 0.3, 0.3), Kit.place(frame, 0, 9.6, -1.5), Kit.IRON, METAL)
+	-- the rail stands a step proud of the bars it ties together
+	Kit.block(
+		model,
+		"GateRail",
+		Vector3.new(width - 6, 0.3, 0.2 + Kit.STEP * 2),
+		Kit.place(frame, 0, 9.6, -1.5),
+		Kit.IRON,
+		METAL
+	)
 	local stop =
 		Kit.block(model, "GateStop", Vector3.new(width - 6, 14, 0.6), Kit.place(frame, 0, 7, -1.5), Kit.IRON, nil, true)
 	stop.Transparency = 1

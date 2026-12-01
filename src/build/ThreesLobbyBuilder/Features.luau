@@ -66,15 +66,16 @@ function Features.fireplace(parent: Instance, frame: CFrame, reach: number)
 	-- chimney breast, built around the opening
 	for _, side in { -1, 1 } do
 		paper("ChimneyPier", Vector3.new(3, height, 2), Kit.place(frame, side * 4, height / 2, 1))
-		local jambAt = Kit.place(frame, side * 3, 2.8, 2.15)
-		Kit.block(parent, "FireJamb", Vector3.new(1.2, 5.6, 0.4), jambAt, STONE, Enum.Material.Marble)
+		-- the jambs stop under the lintel, which is a step wider and prouder than they are
+		local jambAt = Kit.place(frame, side * 3, 2.475, 2.15)
+		Kit.block(parent, "FireJamb", Vector3.new(1.2, 4.95, 0.4), jambAt, STONE, Enum.Material.Marble)
 	end
 	paper("ChimneyBreast", Vector3.new(5, height - 5, 2), Kit.place(frame, 0, (height + 5) / 2, 1))
 	Kit.block(
 		parent,
 		"FireLintel",
-		Vector3.new(7.2, 1.1, 0.4),
-		Kit.place(frame, 0, 5.5, 2.15),
+		Vector3.new(7.2 + Kit.STEP * 2, 1.1, 0.4 + Kit.STEP),
+		Kit.place(frame, 0, 5.5, 2.15 + Kit.STEP / 2),
 		STONE,
 		Enum.Material.Marble
 	)
@@ -207,6 +208,8 @@ function Features.animalsOnShow(parent: Instance, frame: CFrame)
 	end
 end
 
+local ARM = 0.16 -- how thick a pendant's arms are
+
 -- A brass lamp with four bulbs hanging from the ceiling. `at` is the point on the ceiling.
 function Features.pendant(parent: Instance, at: Vector3, brightness: number, range: number)
 	Kit.block(parent, "PendantCord", Vector3.new(0.14, 2.2, 0.14), at - Vector3.new(0, 1.1, 0), Kit.IRON, METAL)
@@ -214,7 +217,9 @@ function Features.pendant(parent: Instance, at: Vector3, brightness: number, ran
 	for i = 1, 4 do
 		local turn = CFrame.new(at - Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, math.pi / 4 + i * math.pi / 2, 0)
 		if i <= 2 then
-			Kit.block(parent, "PendantArm", Vector3.new(4.2, 0.16, 0.16), turn, Kit.BRASS, METAL)
+			-- the second arm crosses under the first rather than through it
+			local arm = turn * CFrame.new(0, -(i - 1) * ARM, 0)
+			Kit.block(parent, "PendantArm", Vector3.new(4.2, ARM, ARM), arm, Kit.BRASS, METAL)
 		end
 		local bulb = Kit.ball(parent, "PendantBulb", 0.8, turn * CFrame.new(2, -0.15, 0), Kit.GLOW, NEON)
 		if i == 1 then

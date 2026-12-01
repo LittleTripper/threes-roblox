@@ -19,6 +19,7 @@ local FRONT = 62 -- x of the inside of the front wall
 local DEPTH = 42
 local HALF_WIDTH = 20
 local DOOR_HALF, DOOR_TOP = 6, 10.5
+local DOOR_HEAD = 0.8 -- how tall the board over the door is
 local FACE_HEIGHT = 22
 local WOOD = Enum.Material.Wood
 local METAL = Enum.Material.Metal
@@ -131,8 +132,8 @@ local function face(parent: Instance)
 		Kit.block(
 			parent,
 			"DoorPost",
-			Vector3.new(0.8, DOOR_TOP, 2.6), -- proud of the wall on both sides
-			Kit.place(frame, side * (DOOR_HALF - 0.4), DOOR_TOP / 2, -1),
+			Vector3.new(0.8, DOOR_TOP - DOOR_HEAD / 2, 2.6), -- proud of the wall on both sides; up to the head
+			Kit.place(frame, side * (DOOR_HALF - 0.4), (DOOR_TOP - DOOR_HEAD / 2) / 2, -1),
 			Kit.WOOD_DARK,
 			WOOD
 		)
@@ -148,7 +149,7 @@ local function face(parent: Instance)
 	Kit.block(
 		parent,
 		"DoorHead",
-		Vector3.new(DOOR_HALF * 2, 0.8, 2.6),
+		Vector3.new(DOOR_HALF * 2, DOOR_HEAD, 2.6 + Kit.STEP * 2), -- sits on the posts, a step proud of them
 		Kit.place(frame, 0, DOOR_TOP, -1), -- half below the wall over the door, so their undersides differ
 		Kit.WOOD_DARK,
 		WOOD

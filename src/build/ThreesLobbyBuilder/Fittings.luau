@@ -12,17 +12,58 @@ local WOOD = Enum.Material.Wood
 local METAL = Enum.Material.Metal
 local NEON = Enum.Material.Neon
 
--- Wood panelling with a rail and skirting along a run of wall.
-function Fittings.wainscot(parent: Instance, from: Vector3, to: Vector3, normal: Vector3, color: Color3)
+local PANELLING_DEPTH = 0.3 -- how far the panelling stands off its wall
+local TRIM_DEPTH = 0.5 -- and its rail and skirting
+
+-- Wood panelling with a rail and skirting along a run of wall. Where the `to` end runs
+-- into another panelled wall in a corner, say `meets`: each board then stops against the
+-- other wall's board instead of running through it (two boards of the same wood lying
+-- through each other flicker).
+function Fittings.wainscot(
+	parent: Instance,
+	from: Vector3,
+	to: Vector3,
+	normal: Vector3,
+	color: Color3,
+	meets: boolean?
+)
 	local length = (to - from).Magnitude
 	if length < 0.5 then
 		return
 	end
 	local frame = Kit.wall((from + to) / 2, normal)
 	local h = Kit.WAINSCOT
-	Kit.block(parent, "Wainscot", Vector3.new(length, h, 0.3), Kit.place(frame, 0, h / 2, 0.15), color)
-	Kit.block(parent, "WallRail", Vector3.new(length, 0.3, 0.5), Kit.place(frame, 0, h + 0.15, 0.25), Kit.WOOD, WOOD)
-	Kit.block(parent, "Skirting", Vector3.new(length, 0.5, 0.5), Kit.place(frame, 0, 0.25, 0.25), Kit.WOOD_DARK, WOOD)
+	local toSide = math.sign(frame:PointToObjectSpace(to).X) -- which way along the wall `to` lies
+	-- a board `deep` off the wall: its length, and where its middle is along the wall
+	local function run(deep: number): (number, number)
+		local cut = if meets then deep else 0
+		return length - cut, -toSide * cut / 2
+	end
+	local panelLength, panelX = run(PANELLING_DEPTH)
+	local trimLength, trimX = run(TRIM_DEPTH)
+	Kit.block(
+		parent,
+		"Wainscot",
+		Vector3.new(panelLength, h, PANELLING_DEPTH),
+		Kit.place(frame, panelX, h / 2, PANELLING_DEPTH / 2),
+		color
+	)
+	Kit.block(
+		parent,
+		"WallRail",
+		Vector3.new(trimLength, 0.3, TRIM_DEPTH),
+		Kit.place(frame, trimX, h + 0.15, TRIM_DEPTH / 2),
+		Kit.WOOD,
+		WOOD
+	)
+	Kit.block(
+		parent,
+		"Skirting",
+		Vector3.new(trimLength, 0.5, TRIM_DEPTH),
+		Kit.place(frame, trimX, 0.25, TRIM_DEPTH / 2),
+		Kit.WOOD_DARK,
+		WOOD
+	)
 	-- raised panels break the long run up; one every four studs or so
 	local panels = math.max(1, math.floor(length / 4))
 	local width = length / panels
@@ -171,7 +212,15 @@ function Fittings.bench(parent: Instance, frame: CFrame, x: number, width: numbe
 		leather,
 		true
 	)
-	Kit.block(parent, "BenchBack", Vector3.new(width, 2.2, 0.45), Kit.place(frame, x, 2.7, 0.55), Kit.WINE, leather)
+	-- the back is a step narrower than the seat each side: the same leather, so level ends would flicker
+	Kit.block(
+		parent,
+		"BenchBack",
+		Vector3.new(width - Kit.STEP * 2, 2, 0.45), -- it stands on the seat, not in it
+		Kit.place(frame, x, 2.8, 0.55),
+		Kit.WINE,
+		leather
+	)
 	for _, dx in { -width / 4, width / 4 } do
 		Kit.seat(parent, Kit.place(frame, x + dx, 1.85, 1.6))
 	end
