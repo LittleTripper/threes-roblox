@@ -4,8 +4,10 @@
 
 	A new player is walked through a game by the house animal they are playing, who
 	talks them through it. The cards are fixed, so every move below is known in
-	advance; each has a short title and what the animal says: what to do, and why. The lesson is in two parts: the start of a game,
-	then (skipping ahead) the end of one.
+	advance; each has a short title and what the animal says: what to do. Where the
+	reason matters it is given apart, as `why`, and shown in its own box once the animal
+	has spoken. The lesson is in two parts: the start of a game, then (skipping ahead)
+	the end of one.
 
 	Steps:
 		who = "coach"   talk only; the player presses the button to go on
@@ -25,6 +27,7 @@ export type Step = {
 	ranks: { number }?,
 	title: string,
 	say: string,
+	why: string?, -- the reason for the move, or what the rule behind it is
 	button: string?, -- for a "coach" step
 	part: number?, -- set on the first step of a part: which deal to set the table to
 }
@@ -41,7 +44,7 @@ Lesson.steps = {
 		who = "coach",
 		part = 1,
 		title = "A PRACTICE GAME",
-		say = "Hello! I'm Bruno. Let's play a hand together, and I'll show you how Threes works. The aim is to get rid of all your cards before I do.",
+		say = "Hello! I'm Bruno. Let's play a hand together, and I'll show you how Threes works. You win by getting rid of all your cards before I do.",
 		button = "START",
 	},
 	{
@@ -49,42 +52,47 @@ Lesson.steps = {
 		act = "save",
 		ranks = { A, 10, 2 },
 		title = "SAVE THREE CARDS",
-		say = "You have six cards. Three get put aside for the end of the game, so save your best ones: the ace, the 10 and the 2. Tap each of them.",
+		say = "You have six cards. Three of them are put aside until the end of the game. Tap the ace, the 10 and the 2 to save them.",
+		why = "You finish the game with your saved cards, so save your strongest: high cards, and the special 2 and 10.",
 	},
 	{
 		who = "you",
 		act = "play",
 		ranks = { 3 },
 		title = "THE LOWEST CARD STARTS",
-		say = "Whoever holds the lowest card goes first, and that's your 3. Tap it to pull it out, then tap it again to play it.",
+		say = "Whoever holds the lowest card starts, and that's your 3. Tap it once to pull it out, then tap it again to play it.",
+		why = "Played cards go on the pile in the middle. Only the card on top of the pile matters: it decides what may be played next.",
 	},
 	{
 		who = "them",
 		act = "play",
 		ranks = { 4 },
 		title = "BRUNO'S TURN",
-		say = "My turn. Each card has to be as high as the one before it, or higher, so I'll play a 4. After every turn we draw back up to three cards.",
+		say = "My turn. I have to play a card as high as the top card of the pile, or higher. The top card is your 3, so my 4 will do.",
+		why = "After playing, each of us draws from the deck until we hold three cards again.",
 	},
 	{
 		who = "you",
 		act = "play",
 		ranks = { 6 },
 		title = "AS HIGH, OR HIGHER",
-		say = "The pile shows my 4. Your 6 and your 8s would all work. Play the lowest card that works and keep the high ones for later. Go on, play the 6.",
+		say = "Now my 4 is on top, so you need a 4 or higher. Your 6 and both of your 8s would work. Play the 6.",
+		why = "Play the lowest card that works. High cards are the hardest to beat, so keep them for when you need them.",
 	},
 	{
 		who = "them",
 		act = "play",
 		ranks = { 7 },
 		title = "A SPECIAL CARD: THE 7",
-		say = "Here's a special card: a 7. After a 7, the next card has to be a 7 or lower. Ha!",
+		say = "Here's a special card: a 7. It turns the rule upside down for one turn. The next card has to be a 7 or lower. Ha!",
 	},
 	{
 		who = "you",
 		act = "play",
 		ranks = { 2 },
 		title = "A SPECIAL CARD: THE 2",
-		say = "Your 8s are too high to follow my 7. But a 2 goes on anything, and then I can play anything too. Play your 2.",
+		say = "Your 8s are too high to go on my 7. Play your 2: a 2 can go on any card.",
+		why = "A 2 also starts the pile afresh: whoever plays next may play any card they like.",
 	},
 	{
 		who = "them",
@@ -98,14 +106,16 @@ Lesson.steps = {
 		act = "play",
 		ranks = { 10 },
 		title = "A SPECIAL CARD: THE 10",
-		say = "Your 8s can't beat my jack. But a 10 goes on anything, clears the whole pile, and gives you another turn. Play the 10!",
+		say = "My jack is on top, and your 8s are too low to go on it. Play your 10: a 10 can go on any card.",
+		why = "A 10 clears the pile. Every card in it is thrown out of the game, and you get another turn straight away.",
 	},
 	{
 		who = "you",
 		act = "play",
 		ranks = { 8, 8 },
 		title = "TWO AT ONCE",
-		say = "The pile is empty, so anything goes. Cards of the same number can go down together. Tap both 8s to pull them out, then tap one of them again.",
+		say = "The pile is empty, so any card will do. Cards of the same number can go down together. Tap both 8s to pull them out, then tap one of them again.",
+		why = "Playing two at once gets rid of cards faster. Four of the same number in a row clear the pile, just like a 10.",
 	},
 	{
 		who = "them",
@@ -119,20 +129,22 @@ Lesson.steps = {
 		act = "play",
 		ranks = { Q },
 		title = "ONLY ONE CARD WORKS",
-		say = "Your 4 and your 5 are too low to follow a 9. Only your queen will do, so play it.",
+		say = "My 9 is on top. Your 4 and your 5 are too low, so only your queen can be played. Play it.",
 	},
 	{
 		who = "them",
 		act = "pickup",
 		title = "BRUNO TAKES THE PILE",
-		say = "Oh no. I have nothing as high as a queen, so I have to take the whole pile into my hand. Making the other player pick up is how you get ahead.",
+		say = "Oh no. Nothing in my hand is as high as your queen, so I must take the pile. Watch: every card in it goes into my hand.",
+		why = "Taking the pile sets you back. I now hold all of those cards and must play every one of them again. Making the other player take the pile is how you get ahead.",
 	},
 	{
 		who = "you",
 		act = "play",
 		ranks = { 4 },
 		title = "AN EMPTY PILE",
-		say = "Now you may play anything. Get rid of a low card while you can: play the 4.",
+		say = "I took the pile, so it is empty and you may play anything. Play your 4.",
+		why = "An empty pile is the best time to get rid of a low card. Low cards are the hardest to play later.",
 	},
 	{
 		who = "them",
@@ -145,7 +157,8 @@ Lesson.steps = {
 		who = "you",
 		act = "pickup",
 		title = "WHEN YOU CANNOT PLAY",
-		say = "Now it's your turn to be stuck. Nothing in your hand is as high as a queen, so you must take the pile. Tap it. It happens to everyone, and you can play those cards again later.",
+		say = "Now you are stuck. My queen is on top, and nothing in your hand is as high. Tap the pile to take it.",
+		why = "Nobody can skip a turn. If you cannot play, the whole pile goes into your hand, and you must play those cards again. It happens to everyone.",
 	},
 	{
 		who = "coach",
@@ -159,7 +172,8 @@ Lesson.steps = {
 		act = "play",
 		ranks = { 9 },
 		title = "YOUR LAST CARD IN HAND",
-		say = "The deck is empty. Play your 9. Once your hand is empty, the three cards you saved come into your hand.",
+		say = "The deck has run out, so nobody draws any more. Play your 9: it is the last card in your hand.",
+		why = "When your hand is empty and the deck is gone, your three saved cards become your hand.",
 	},
 	{
 		who = "them",
@@ -173,20 +187,21 @@ Lesson.steps = {
 		act = "play",
 		ranks = { K },
 		title = "YOUR SAVED CARDS",
-		say = "These are the cards you saved at the start. Beat my jack with your king.",
+		say = "These are the three cards you saved at the start. My jack is on top, so beat it with your king.",
 	},
 	{
 		who = "them",
 		act = "pickup",
 		title = "BRUNO TAKES THE PILE",
-		say = "I can't beat a king, so I pick up again.",
+		say = "I can't beat a king, so the whole pile comes to me again.",
 	},
 	{
 		who = "you",
 		act = "play",
 		ranks = { 2 },
 		title = "ANYTHING GOES",
-		say = "The pile is empty. Play your 2, and keep the 10 for when you need it.",
+		say = "The pile is empty. Play your 2, and keep the 10.",
+		why = "Keep the 10 for last. It can go on any card, clears the pile and gives you another turn.",
 	},
 	{
 		who = "them",
@@ -200,14 +215,15 @@ Lesson.steps = {
 		act = "play",
 		ranks = { 10 },
 		title = "CLEAR THE PILE",
-		say = "Play the 10. It clears the pile and you go again.",
+		say = "Play the 10. It clears the pile, and you go again.",
 	},
 	{
 		who = "you",
 		act = "flip",
 		ranks = { 7 },
 		title = "THE FACE-DOWN CARDS",
-		say = "Your hand and your saved cards are gone. Only the three face-down cards are left, and neither of us knows what they are. Tap one to turn it over.",
+		say = "Your hand and your saved cards are gone. Only your three face-down cards are left, and nobody knows what they are. Tap one to turn it over.",
+		why = "A face-down card is a gamble. If it can go on the pile, it is played. If it cannot, you take the pile.",
 	},
 	{
 		who = "them",
@@ -221,13 +237,13 @@ Lesson.steps = {
 		act = "flip",
 		ranks = { A },
 		title = "TURN ANOTHER",
-		say = "Tap another face-down card. If it's high enough, it gets played. If it's too low, you take the pile.",
+		say = "Tap another face-down card.",
 	},
 	{
 		who = "them",
 		act = "pickup",
 		title = "BRUNO TAKES THE PILE",
-		say = "An ace! I can't beat that. I have to pick up.",
+		say = "An ace! I can't beat that. I have to take the pile.",
 	},
 	{
 		who = "you",

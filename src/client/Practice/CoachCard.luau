@@ -5,7 +5,8 @@
 	A speech panel in the top-left corner: the animal's face and name, and what it is
 	saying, which appears a letter at a time with a little voice, the way characters
 	talk in cosy games. Tapping the panel shows the rest at once. When the animal is
-	only talking, the panel carries a button to go on.
+	only talking, the panel carries a button to go on. A move that needs a reason gets
+	one: once the animal has said what to do, a "why" box opens under the speech.
 
 	`onTalk` is called over and over while words are appearing (so the animal at the
 	table can bob its head), and `onSpoken` once when a speech has been said in full.
@@ -29,6 +30,7 @@ local create = Vide.create
 local source = Vide.source
 
 local WIDTH, HEIGHT = 480, 186
+local WHY_HEIGHT = 98 -- the box that opens under the speech with the reason for a move
 local FACE = 86 -- pixels across the animal's picture
 local LETTERS_PER_SECOND = 34
 local PAUSES = { ["."] = 0.22, ["!"] = 0.22, ["?"] = 0.22, [","] = 0.1, [":"] = 0.14 } -- seconds after a mark
@@ -38,7 +40,7 @@ local TALK_BEAT = 0.4 -- seconds between calls to onTalk while speaking
 local VOWEL_PITCH = { a = 1.12, e = 1.22, i = 1.34, o = 1.0, u = 0.92 }
 local OTHER_PITCH = 0.84
 
-export type Words = { title: string, say: string, button: string?, step: number, of: number }
+export type Words = { title: string, say: string, why: string?, button: string?, step: number, of: number }
 
 export type Props = {
 	shown: () -> boolean,
@@ -72,12 +74,17 @@ local function CoachCard(props: Props): ScreenGui
 	local bump, bumpSpring = Ripple.useSpring(0, Theme.spring.pop)
 	local showing = source(props.words())
 	local letters = source(0) -- how many letters of the speech are on show
+	local why, whySpring = Ripple.useSpring(0, Theme.spring.pop) -- 0 shut, 1 open
 	local speech = 0 -- changes with every new speech, so an old one stops typing
 
 	local function finish(words: Words, mine: number)
 		if speech == mine then
 			speech += 1 -- stops the typing loop
 			letters(utf8.len(words.say) or #words.say)
+			if words.why then
+				whySpring:setGoal(1)
+				Sfx.play("pop", { speed = 0.85 })
+			end
 			props.onSpoken(words.step)
 		end
 	end
@@ -87,6 +94,7 @@ local function CoachCard(props: Props): ScreenGui
 		local mine = speech
 		showing(words)
 		letters(0)
+		whySpring:setGoal(0)
 		bumpSpring:impulse(-60)
 		task.spawn(function()
 			local total = utf8.len(words.say) or #words.say
@@ -146,7 +154,10 @@ local function CoachCard(props: Props): ScreenGui
 				Position = function(): UDim2
 					return UDim2.fromOffset(18 - (WIDTH + 40) * hidden(), 18 + bump())
 				end,
-				Size = UDim2.fromOffset(WIDTH, HEIGHT),
+				Size = function(): UDim2
+					return UDim2.fromOffset(WIDTH, HEIGHT + WHY_HEIGHT * math.clamp(why(), 0, 1.1))
+				end,
+				ClipsDescendants = true,
 				BackgroundColor3 = Theme.night,
 				BackgroundTransparency = 0.06,
 				AutoButtonColor = false,
@@ -231,10 +242,49 @@ local function CoachCard(props: Props): ScreenGui
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextYAlignment = Enum.TextYAlignment.Top,
 				}),
+				create("Frame")({
+					Name = "Why",
+					Position = UDim2.fromOffset(16, HEIGHT - 6),
+					Size = UDim2.fromOffset(WIDTH - 32, WHY_HEIGHT - 10),
+					BackgroundColor3 = Theme.gold,
+					BackgroundTransparency = 0.86,
+					Visible = function(): boolean
+						return why() > 0.02
+					end,
+					create("UICorner")({ CornerRadius = UDim.new(0, 12) }),
+					create("UIStroke")({ Color = Theme.gold, Thickness = 1.5, Transparency = 0.35 }),
+					create("TextLabel")({
+						Name = "Label",
+						Position = UDim2.fromOffset(14, 8),
+						Size = UDim2.new(1, -28, 0, 14),
+						BackgroundTransparency = 1,
+						FontFace = Theme.sans,
+						Text = "WHY",
+						TextSize = 12,
+						TextColor3 = Theme.gold,
+						TextXAlignment = Enum.TextXAlignment.Left,
+					}),
+					create("TextLabel")({
+						Name = "Text",
+						Position = UDim2.fromOffset(14, 24),
+						Size = UDim2.new(1, -28, 1, -30),
+						BackgroundTransparency = 1,
+						FontFace = Theme.sans,
+						Text = function(): string
+							return showing().why or ""
+						end,
+						TextSize = 14,
+						LineHeight = 1.1,
+						TextWrapped = true,
+						TextColor3 = Theme.cream,
+						TextXAlignment = Enum.TextXAlignment.Left,
+						TextYAlignment = Enum.TextYAlignment.Top,
+					}),
+				}),
 				Button({
 					name = "Go",
-					anchorPoint = Vector2.new(1, 1),
-					position = UDim2.new(1, -16, 1, -14),
+					anchorPoint = Vector2.new(1, 0),
+					position = UDim2.new(1, -16, 0, HEIGHT - 58),
 					size = UDim2.fromOffset(124, 44),
 					text = function(): string
 						return showing().button or ""

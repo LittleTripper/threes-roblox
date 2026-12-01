@@ -268,6 +268,12 @@ function Hand.set(cards: { Card }, styles: { [number]: Style }, setup: boolean, 
 	end
 end
 
+-- Where a card of yours belongs right now (in the row, pulled out, or in your saved row).
+function Hand.placeOf(cardId: number): Vector3?
+	local entry = entries[cardId]
+	return if entry then entry.rest.Position else nil
+end
+
 function Hand.clear()
 	for _, entry in entries do
 		entry.part:Destroy()

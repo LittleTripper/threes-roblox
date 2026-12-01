@@ -19,6 +19,7 @@ local Game = require(practice:WaitForChild("Game"))
 local Lesson = require(practice:WaitForChild("Lesson"))
 
 local SENTENCE_END = "[%.!?]$"
+local LONGEST_WHY = 170 -- letters that fit the box the reason is shown in
 
 return function(): Report
 	local report: Report = { passed = 0, failed = 0, failures = {} }
@@ -37,6 +38,12 @@ return function(): Report
 			assert(step.title ~= "" and step.title == string.upper(step.title), "step " .. i .. " title")
 			assert(string.find(step.say, SENTENCE_END) ~= nil, "step " .. i .. " does not end a sentence")
 			assert((step.who == "coach") == (step.button ~= nil), "step " .. i .. ": only the coach has a button")
+			local why = step.why
+			if why then
+				assert(string.find(why, SENTENCE_END) ~= nil, "step " .. i .. ": the reason does not end a sentence")
+				assert(#why <= LONGEST_WHY, "step " .. i .. ": the reason will not fit its box")
+				assert(step.button == nil, "step " .. i .. ": a reason and a button share one space")
+			end
 		end
 	end)
 

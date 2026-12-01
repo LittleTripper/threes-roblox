@@ -124,7 +124,14 @@ function advance()
 		state = Game.endgame()
 		push()
 	end
-	words({ title = step.title, say = step.say, button = step.button, step = index, of = #Lesson.steps })
+	words({
+		title = step.title,
+		say = step.say,
+		why = step.why,
+		button = step.button,
+		step = index,
+		of = #Lesson.steps,
+	})
 	if step.who == "you" then
 		Link.coach = coachFor(step)
 		push() -- lights the cards the coach means

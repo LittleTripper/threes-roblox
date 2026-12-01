@@ -32,6 +32,7 @@ local Types = require(shared:WaitForChild("Types"))
 local Animals = require(script.Animals)
 local CardFactory = require(script.CardFactory)
 local Effects = require(script.Effects)
+local Guide = require(script.Guide)
 local Hand = require(script.Hand)
 local Motion = require(script.Motion)
 local Playback = require(script.Playback)
@@ -104,6 +105,7 @@ function Table.leave()
 	if fx then
 		fx:ClearAllChildren()
 	end
+	Guide.forget()
 	Hand.clear()
 	Animals.forget()
 	Plates.hide()
@@ -133,6 +135,7 @@ function Table.enter(model: Model, yourSeat: number)
 		Hand.step(dt)
 		Animals.step(dt, Seat.eye())
 		Plates.step(camera)
+		Guide.step(camera)
 	end)
 end
 
@@ -142,6 +145,7 @@ end
 
 -- Before a game: an empty table, a deck waiting to be tapped, and who is sitting where.
 function Table.showWaiting(seats: { SeatInfo })
+	Guide.clear()
 	Hand.clear()
 	TableCards.clear()
 	local stack = TableCards.placeDeck(
@@ -286,6 +290,38 @@ end
 -- cards: your hand, sorted so equal numbers are neighbours.
 function Table.setHand(hand: { Card }, styles: { [number]: Hand.Style }, setup: boolean)
 	Hand.set(hand, styles, setup, TableCards.deckTop())
+end
+
+-- What to point at, and what the plate over the pile says. Everything left out is not shown.
+export type Pointers = {
+	cards: { number }?, -- ids of cards of yours
+	again: boolean?, -- those cards are pulled out already: a second tap plays them
+	pile: boolean?,
+	slots: { number }?, -- which of your face-down cards
+	tag: string?,
+}
+
+-- Points arrows at the things to tap and labels the pile. Call after setHand, so cards
+-- are pointed at where they now belong.
+function Table.guide(pointers: Pointers)
+	if not Scene.entered then
+		return
+	end
+	local spots: { Guide.Spot } = {}
+	for _, id in ipairs(pointers.cards or {}) do
+		local place = Hand.placeOf(id)
+		if place then
+			table.insert(spots, { at = place, again = pointers.again })
+		end
+	end
+	if pointers.pile then
+		table.insert(spots, { at = Scene.pileTopPosition() })
+	end
+	for _, slot in ipairs(pointers.slots or {}) do
+		table.insert(spots, { at = Scene.slotPose(Scene.you, slot, false).Position })
+	end
+	Guide.point(spots)
+	Guide.tag(pointers.tag)
 end
 
 function Table.shakeCard(cardId: number)

@@ -33,9 +33,11 @@ local SPECIALS = {
 	{ rank = "10", word = "CLEAR", line = "Clears the pile. Go again.", color = Color3.fromRGB(232, 150, 60) },
 }
 local LINES = {
-	"Play a card as high as the pile, or higher.",
-	"Nothing to play? Take the pile.",
-	"The first to run out of cards wins.",
+	"Play a card as high as the pile's top card, or higher.",
+	"Can't? You must take the whole pile into your hand.",
+	"Four of the same number in a row clear the pile too.",
+	"Play out your hand, then your 3 saved cards, then your",
+	"3 face-down cards. The first player with none left wins.",
 }
 
 export type Props = {
@@ -201,7 +203,7 @@ local function RulesCard(props: Props): Frame
 				return UDim2.fromScale(0.5, 0.5 + drop() * 0.9)
 			end,
 			Rotation = tilt,
-			Size = UDim2.fromOffset(500, 390),
+			Size = UDim2.fromOffset(500, 440),
 			BackgroundColor3 = Theme.night,
 			Active = true, -- taps on the card do not fall through to the backdrop
 

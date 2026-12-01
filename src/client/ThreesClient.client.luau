@@ -105,11 +105,60 @@ local function renderCaption(current: View)
 	Hud.setCaption(Words.caption(current, names, playsMade))
 end
 
+-- Arrows over what to tap, and the plate over the pile saying what its top card accepts.
+-- A practice game points at exactly the move its coach describes; a real game points only
+-- at the pile when taking it is the one thing you can do, and labels the pile while you
+-- are new.
+local function renderGuide(current: View)
+	local myTurn = isMyTurn(current)
+	local playing = current.phase == "play"
+	local pointers: TableView.Pointers = {}
+	local coach = Link.coach
+	if coach then
+		if myTurn or current.phase == "setup" then
+			-- the cards the coach wants: first the ones still to pull out, then (all out) the same again
+			local wanted: { number }, waiting: { number } = {}, {}
+			for _, card in ipairs(myHand(current)) do
+				if Link.wants(card.rank) then
+					table.insert(wanted, card.id)
+					if not selected[card.id] then
+						table.insert(waiting, card.id)
+					end
+				end
+			end
+			local allOut = #waiting == 0 and current.phase ~= "setup"
+			pointers.cards = if allOut then { wanted[1] } else waiting
+			pointers.again = allOut
+		end
+		pointers.pile = myTurn and coach.pickup == true
+		if myTurn and coach.flip and current.mustFlip then
+			local me = current.players[current.you or 0]
+			local slots: { number } = {}
+			for slot, present in ipairs(if me then me.downs else {}) do
+				if present then
+					table.insert(slots, slot)
+				end
+			end
+			pointers.slots = slots
+		end
+	elseif myTurn and playing then
+		pointers.pile = current.canPickUp and not current.mustFlip and #(current.legalRanks or {}) == 0
+	end
+	local practising = Link.isLocal()
+	local showTag = playing
+		and not current.mustFlip
+		and (practising or (myTurn and Words.isNew(playsMade)))
+		and not pointers.pile
+	pointers.tag = if showTag then Words.pileTag(current) else nil
+	TableView.guide(pointers)
+end
+
 local function render()
 	local current = view
 	if current then
 		renderHand(current)
 		renderCaption(current)
+		renderGuide(current)
 	end
 end
 
