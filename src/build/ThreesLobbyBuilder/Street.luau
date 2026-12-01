@@ -539,7 +539,9 @@ function Street.gate(parent: Instance, frame: CFrame, width: number)
 	for _, side in { -1, 1 } do
 		local pier = Kit.place(frame, side * (width / 2 - 1.5), 7, -1.5)
 		Kit.block(model, "GatePier", Vector3.new(3, 14, 3), pier, Kit.STONE, stone, true)
-		Kit.block(model, "GatePierCap", Vector3.new(3.6, 0.6, 3.6), pier * CFrame.new(0, 7.3, 0), Kit.STONE_DARK, stone)
+		-- a step proud of the pier all round: any wider and it sits in the house beside the gate
+		local cap = 3 + Kit.STEP * 2
+		Kit.block(model, "GatePierCap", Vector3.new(cap, 0.6, cap), pier * CFrame.new(0, 7.3, 0), Kit.STONE_DARK, stone)
 		local lantern =
 			Kit.block(model, "GateLantern", Vector3.new(1, 1.4, 1), pier * CFrame.new(0, 8.4, 0), Kit.GLOW, NEON)
 		Kit.light(lantern, 0.8, 24, Color3.fromRGB(255, 208, 150))

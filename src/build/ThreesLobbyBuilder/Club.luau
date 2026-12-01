@@ -37,6 +37,7 @@ local BAY_DEPTH = DEPTH / 2
 local OPENING = 10 -- width of the way into a bay
 local DOOR_HALF, DOOR_TOP = 7, 11.5
 local DOOR_HEAD = 0.8 -- how tall the board over the door is
+local DIVIDER_HALF = 0.5 -- half the thickness of the low wall between the two rows of bays
 local FIRESIDE_GAP = 3.6 -- studs the aisle runner stops before the wall end, clear of the fireside rug
 local PILASTER_TOP = 13 -- the stone uprights beside the door
 local FACE_HEIGHT = 30 -- the front the square sees is taller than the room behind it
@@ -349,10 +350,15 @@ local function bay(parent: Instance, index: number, spec: Bay)
 
 	-- the outer wall: panelling in the bay's colour, a sideboard under a wide picture, lamps
 	local outer = Kit.wall(Vector3.new(sx * HALF_WIDTH, 0, middle), Vector3.new(-sx, 0, 0))
+	-- at the end where the two rows of bays meet there is a low wall across: the panelling
+	-- stops at its face rather than running half a stud into it
+	local toFar = math.sign(far - near)
+	local panelNear = if spec.row == 1 then near else near + toFar * DIVIDER_HALF
+	local panelFar = if spec.row == 1 then far - toFar * DIVIDER_HALF else far
 	Fittings.wainscot(
 		model,
-		Vector3.new(sx * HALF_WIDTH, 0, near),
-		Vector3.new(sx * HALF_WIDTH, 0, far),
+		Vector3.new(sx * HALF_WIDTH, 0, panelNear),
+		Vector3.new(sx * HALF_WIDTH, 0, panelFar),
 		Vector3.new(-sx, 0, 0),
 		spec.wall
 	)
