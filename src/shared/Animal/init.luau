@@ -6,8 +6,11 @@
 	The kit (ReplicatedStorage.ThreesCharacterKit, made by art/character_kit.py) is a
 	handful of plain low-poly pieces standing as one animal: feet on the ground at the
 	origin, face toward -Z. Everything that tells two animals apart is painted on: each
-	piece takes a colour, and pictures (Animal/Pictures) are laid over its front or back
-	as Decals.
+	piece takes a colour, and pictures (Animal/Pictures) are laid over it as Decals.
+
+	A Decal shows on every triangle of its part, front and back alike, so the painted
+	pieces (head, ears, torso) each come as two parts: the front half, which keeps the
+	plain name and carries the face or the print, and a "Back" half.
 
 		local figure = Animal.seat(Animal.Presets.of("rusty")) -- anchored, for a chair
 		local walker = Animal.walker(look) -- jointed, with a Humanoid, to be a Character
@@ -51,7 +54,7 @@ Animal.JOINTS = {
 local NECK = Vector3.new(0, 2.3, 0)
 local SHOULDER = Vector3.new(-0.74, 2.02, 0)
 local HIP = Vector3.new(-0.36, 0.96, 0)
-local TAIL = Vector3.new(0, 1.05, 0.5)
+local TAIL = Vector3.new(0, 1.2, 0.5)
 local WAIST = Vector3.new(0, 1.55, 0)
 local RUMP = 0.73 -- the bottom of the body: what rests on a chair
 local SKULL = 4.27 -- the top of the head, not counting ears
@@ -134,6 +137,7 @@ local function assemble(look: Look): Model
 	local fur = look.fur
 
 	local torso = piece(model, "Torso", "Torso", look.top or fur, "body")
+	piece(model, "TorsoBack", "TorsoBack", look.top or fur, "body")
 	if not look.top then
 		paint(torso, "Belly", if look.belly then Pictures.belly else nil, FRONT, look.belly, 1)
 	end
@@ -141,8 +145,9 @@ local function assemble(look: Look): Model
 	paint(torso, "Neck", look.neck and Pictures.neck[look.neck], FRONT, look.neckColor, 3)
 
 	local head = piece(model, "Head", "Head", fur, "head")
+	local headBack = piece(model, "HeadBack", "HeadBack", fur, "head")
 	paint(head, "Pattern", look.pattern and Pictures.pattern[look.pattern], FRONT, look.patternColor, 1)
-	paint(head, "PatternBack", look.pattern and Pictures.patternBack[look.pattern], BACK, look.patternColor, 1)
+	paint(headBack, "Pattern", look.pattern and Pictures.patternBack[look.pattern], BACK, look.patternColor, 1)
 	paint(head, "Blush", if look.blush then Pictures.blush else nil, FRONT, BLUSH, 2)
 	paint(head, "Mouth", Pictures.mouth[look.mouth] or Pictures.mouth.smile, FRONT, Presets.INK, 3)
 	paint(head, "Eyes", Pictures.eyes[look.eyes] or Pictures.eyes.round, FRONT, nil, 4)
@@ -153,6 +158,7 @@ local function assemble(look: Look): Model
 	end
 
 	local ears = piece(model, "Ears" .. species, "Ears", fur, "head")
+	piece(model, "Ears" .. species .. "Back", "EarsBack", fur, "head")
 	paint(ears, "Lining", Pictures.ears[look.species] or Pictures.ears.cat, FRONT, look.ears, 1)
 
 	local sleeve = if look.top and look.sleeves then look.top else fur
@@ -247,10 +253,14 @@ function Animal.walker(look: Look): Model
 	joint(names.hipR, torso, part(model, "LegR"), HIP * scale)
 	joint(names.hipL, torso, part(model, "LegL"), mirrored(HIP) * scale)
 	joint(names.tail, torso, part(model, "Tail"), TAIL * scale)
-	local ears = Instance.new("WeldConstraint")
-	ears.Part0 = head
-	ears.Part1 = part(model, "Ears")
-	ears.Parent = head
+	-- everything else rides on the part it belongs to
+	local riders: { [string]: BasePart } = { TorsoBack = torso, HeadBack = head, Ears = head, EarsBack = head }
+	for name, on in riders do
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = on
+		weld.Part1 = part(model, name)
+		weld.Parent = on
+	end
 
 	local humanoid = Instance.new("Humanoid")
 	humanoid.RigType = Enum.HumanoidRigType.R15

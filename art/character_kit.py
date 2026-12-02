@@ -3,8 +3,8 @@ Builds the Threes character kit: the low-poly pieces every animal is put togethe
 
     python3 art/character_kit.py out/threes_character_kit.glb
 
-Twelve meshes: Head, four pairs of ears (cat, fox, bunny, bear), Torso, Arm, Leg and
-four tails. Arm and Leg are used on both sides, and every animal shares the one Head,
+Head, four pairs of ears (cat, fox, bunny, bear), Torso, Arm, Leg and four tails. The
+painted pieces (head, ears, torso) each come as a front and a back half: see `halves`. Arm and Leg are used on both sides, and every animal shares the one Head,
 so one set of painted faces fits them all. Every piece is faceted on purpose: eyes,
 mouths, fur patterns and clothes are pictures laid over it (see character_textures.py),
 not more geometry.
@@ -33,7 +33,7 @@ JOINTS = {
     "Ears": (0.0, 0.0, 2.3),
     "Arm": (0.74, 0.0, 2.02),
     "Leg": (0.36, 0.0, 0.96),
-    "Tail": (0.0, 0.5, 1.05),
+    "Tail": (0.0, 0.5, 1.2),
 }
 
 
@@ -156,7 +156,40 @@ def pear(p):
     return p
 
 
+SPECK = 0.002
+
+
+def halves(triangles):
+    """Splits a piece into the triangles facing forwards and those facing back.
+
+    A Decal shows on every triangle of the part it is on, whichever way the triangle
+    faces, so a face painted on a whole head also shows on the back of it. Painted
+    pieces are therefore two parts. Each half gets a speck at two opposite corners of
+    the whole piece's box, so both keep that box and one picture fits either.
+    """
+    points = np.concatenate(triangles)
+    low, high = points.min(axis=0), points.max(axis=0)
+    middle = (low[1] + high[1]) / 2
+    specks = [np.array([[x, middle, z], [x + SPECK, middle, z], [x, middle, z + SPECK]])
+              for x, z in ((low[0], low[2]), (high[0] - SPECK, high[2] - SPECK))]
+    front, back = [], []
+    for triangle in triangles:
+        normal = np.cross(triangle[1] - triangle[0], triangle[2] - triangle[0])
+        (front if normal[1] < 0 else back).append(triangle)
+    return front + specks, back + specks
+
+
 def pieces():
+    kit = {}
+    for name, triangles in whole_pieces().items():
+        if name in ("Head", "Torso") or name.startswith("Ears"):
+            kit[name], kit[name + "Back"] = halves(triangles)
+        else:
+            kit[name] = triangles
+    return kit
+
+
+def whole_pieces():
     kit = {}
     kit["Head"] = blob(HEAD_CENTRE, (1.3, 1.02, 1.02), 1, head_shape)
     kit["EarsCat"] = both(lambda s: spike((s * 0.72, 0.05, 1.55), (0.42, 0.26), 0.85, tilt=s * 0.30))
@@ -170,16 +203,17 @@ def pieces():
                        (-1.06, 0.25, 0.25, -0.02), (-1.2, 0.15, 0.15, -0.02)])
     kit["Leg"] = tube([(0.2, 0.2, 0.2, 0), (0.0, 0.28, 0.28, 0), (-0.62, 0.29, 0.29, 0),
                        (-0.82, 0.33, 0.44, -0.12), (-0.96, 0.30, 0.42, -0.13)])
-    kit["TailCat"] = tube([(0.0, 0.15, 0.15, 0), (0.6, 0.17, 0.17, 0.05), (1.2, 0.16, 0.16, 0.22),
-                           (1.62, 0.13, 0.13, 0.48), (1.78, 0.05, 0.05, 0.6)], 5)
-    kit["TailFox"] = tube([(0.0, 0.14, 0.14, 0), (0.45, 0.36, 0.36, 0.02), (1.0, 0.42, 0.42, 0.1),
-                           (1.45, 0.26, 0.26, 0.2), (1.75, 0.04, 0.04, 0.28)], 6)
+    # Tails stand up the animal's back and curl over, so from any side they read as a tail.
+    kit["TailCat"] = tube([(0.0, 0.13, 0.13, 0), (0.3, 0.14, 0.14, 0.28), (0.9, 0.14, 0.14, 0.42),
+                           (1.5, 0.12, 0.12, 0.36), (1.85, 0.10, 0.10, 0.18), (1.98, 0.04, 0.04, 0.06)], 5)
+    kit["TailFox"] = tube([(0.0, 0.14, 0.14, 0), (0.3, 0.30, 0.30, 0.34), (0.9, 0.42, 0.42, 0.52),
+                           (1.5, 0.30, 0.30, 0.44), (1.9, 0.05, 0.05, 0.30)], 6)
     kit["TailBunny"] = blob((0, 0, 0.18), (0.3, 0.3, 0.3), 0)
     kit["TailBear"] = blob((0, 0, 0.12), (0.22, 0.22, 0.2), 0)
     return kit
 
 
-TAIL_LEAN = {"TailCat": 38, "TailFox": 55, "TailBunny": 80, "TailBear": 80}  # degrees back from upright
+TAIL_LEAN = {"TailCat": 8, "TailFox": 12, "TailBunny": 80, "TailBear": 80}  # degrees back from upright
 
 
 def kind_of(name):

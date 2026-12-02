@@ -183,6 +183,12 @@ function Showroom.close()
 	table.clear(labels)
 	camera.CameraType = Enum.CameraType.Custom
 	camera.FieldOfView = 70
+	-- you may have become a different animal while the shop was open
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		camera.CameraSubject = humanoid
+	end
 end
 
 -- Turns to the part of the room where a kind of item is shown.

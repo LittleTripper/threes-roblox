@@ -167,7 +167,8 @@ end)
 local function follow(character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 5)
 	local camera = workspace.CurrentCamera
-	if humanoid and humanoid:IsA("Humanoid") and camera and camera.CameraType == Enum.CameraType.Custom then
+	-- (also while another screen holds the camera: it must find your animal when it lets go)
+	if humanoid and humanoid:IsA("Humanoid") and camera then
 		camera.CameraSubject = humanoid
 	end
 end
