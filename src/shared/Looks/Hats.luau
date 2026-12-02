@@ -79,11 +79,13 @@ local HATS: { [string]: { Piece } } = {
 	crown = crownPoints(),
 }
 
--- A toy animal's head is far bigger than an avatar's, and its mesh includes the ears, so
--- the hat is placed by measure: the top of the skull above the animal's pivot, and how
--- much bigger the hat is made.
-local ANIMAL_CROWN = 5.2
-local ANIMAL_SCALE = 1.7
+-- An animal's head is far bigger than the hats were first drawn for. Whoever builds an
+-- animal (shared Animal) writes on it how much bigger a hat must be made ("HatScale")
+-- and, for one that sits, how far above its pivot the top of its skull is ("Crown").
+local function numberOn(model: Model, name: string, otherwise: number): number
+	local value = model:GetAttribute(name)
+	return if typeof(value) == "number" then value else otherwise
+end
 
 -- Builds the named hat with the bottom of its brim at `crown`. `fixedTo` is the head it is
 -- welded to; without one the hat is anchored where it is built (for a picture of it, or
@@ -129,7 +131,8 @@ function Hats.set(character: Model, id: string?)
 	if not id or not head or not head:IsA("BasePart") then
 		return
 	end
-	local hat = Hats.build(id, head.CFrame * CFrame.new(0, head.Size.Y / 2, 0), head)
+	local hat =
+		Hats.build(id, head.CFrame * CFrame.new(0, head.Size.Y / 2, 0), head, numberOn(character, "HatScale", 1))
 	if hat then
 		hat.Parent = character
 	end
@@ -142,7 +145,8 @@ function Hats.setOnAnimal(animal: Model, id: string?)
 	if not id then
 		return
 	end
-	local hat = Hats.build(id, animal:GetPivot() * CFrame.new(0, ANIMAL_CROWN, 0), nil, ANIMAL_SCALE)
+	local crown = animal:GetPivot() * CFrame.new(0, numberOn(animal, "Crown", 5.2), 0)
+	local hat = Hats.build(id, crown, nil, numberOn(animal, "HatScale", 1.7))
 	if hat then
 		hat:SetAttribute("Group", "head")
 		hat.Parent = animal

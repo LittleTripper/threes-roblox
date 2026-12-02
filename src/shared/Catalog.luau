@@ -16,7 +16,7 @@ local Catalog = {}
 local rgb = Color3.fromRGB
 
 -- The kinds of item. You wear at most one of each.
-Catalog.CHARACTER = "character" -- who sits in your chair at the table
+Catalog.CHARACTER = "character" -- the animal you are, walking about and at the table
 Catalog.AURA = "aura" -- a glow that follows you
 Catalog.HAT = "hat"
 Catalog.WIN = "win" -- what bursts over the table when you win a game
@@ -27,9 +27,10 @@ Catalog.PAY_FOR_WINNING = 30 -- and this many more for winning it
 Catalog.STARTING_CHIPS = 100
 
 Catalog.ITEMS = {
-	-- characters: `bot` is the animal's seat number in the table template
-	{ id = "mittens", kind = "character", name = "Mittens", price = 300, bot = 1 },
-	{ id = "rusty", kind = "character", name = "Rusty", price = 300, bot = 2 },
+	-- characters: who you are, everywhere (their looks are in Animal/Presets). The free
+	-- ones are where everybody starts.
+	{ id = "mittens", kind = "character", name = "Mittens", price = 0, bot = 1 },
+	{ id = "rusty", kind = "character", name = "Rusty", price = 0, bot = 2 },
 	{ id = "clover", kind = "character", name = "Clover", price = 450, bot = 3 },
 	{ id = "bruno", kind = "character", name = "Bruno", price = 450, bot = 4 },
 	-- more characters: a house animal's shape in its own colours

@@ -189,6 +189,27 @@ export type Item = {
 	tint: Tint?, -- characters: its own colours, when it is not the house animal itself
 }
 
+-- What an animal looks like: a species and the layers painted on it. Colours left out
+-- are fur; names are keys of Animal/Pictures.
+export type AnimalLook = {
+	species: string, -- "cat" | "fox" | "bunny" | "bear": which ears and tail
+	fur: Color3,
+	ears: Color3, -- the lining of the ears
+	pattern: string?, -- fur markings on the head
+	patternColor: Color3?,
+	eyes: string,
+	mouth: string,
+	blush: boolean?,
+	belly: Color3?, -- a paler belly (shows when no top covers it)
+	top: Color3?, -- a top in this colour; none means bare fur
+	sleeves: boolean?, -- the top's sleeves cover the arms
+	print: string?, -- what is printed on the front of the top (or the fur)
+	printColor: Color3?,
+	neck: string?, -- a scarf or bow tie
+	neckColor: Color3?,
+	bottoms: Color3?, -- trousers in this colour
+}
+
 -- Chips for Robux. `product` is the developer product's id on Roblox.
 export type ChipPack = { product: number, chips: number, name: string, robux: number }
 

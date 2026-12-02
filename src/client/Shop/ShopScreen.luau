@@ -39,7 +39,7 @@ local PANEL_HEIGHT = 212
 local PANEL_SPARE = 60 -- more panel hanging below the screen, so its bounce never shows a gap
 local PANEL_OUT_SECONDS = 0.35 -- the panel is kept until it has sunk out of sight
 local MENU_STAGGER = 0.08
-local MENU_BUTTONS = 5 -- SHOP, OUTFITS, DAILY, RULES and MUSIC
+local MENU_BUTTONS = 4 -- SHOP, DAILY, RULES and MUSIC
 local SHOW_PAYMENT_SECONDS = 6 -- how long the purse shows at a card table after it is paid
 
 export type Focus = { name: string, detail: string, action: string, strong: boolean }
@@ -74,7 +74,6 @@ export type Props = {
 	onClaim: () -> (),
 	musicOn: () -> boolean,
 	onMusic: () -> (),
-	onOutfits: () -> (),
 	onPractice: () -> (),
 }
 
@@ -279,14 +278,13 @@ local function ShopScreen(props: Props): ScreenGui
 				onTap = props.onOpen,
 			}),
 			menuButton(1, "Shop", "SHOP", props.onOpen),
-			menuButton(2, "OutfitsButton", "OUTFITS", props.onOutfits),
-			menuButton(3, "DailyButton", "DAILY", function()
+			menuButton(2, "DailyButton", "DAILY", function()
 				props.onRewards(true)
 			end, props.dailyWaiting),
-			menuButton(4, "RulesButton", "RULES", function()
+			menuButton(3, "RulesButton", "RULES", function()
 				props.onRules(true)
 			end),
-			menuButton(5, "MusicButton", function(): string
+			menuButton(4, "MusicButton", function(): string
 				return if props.musicOn() then "MUSIC" else "MUTED"
 			end, props.onMusic),
 

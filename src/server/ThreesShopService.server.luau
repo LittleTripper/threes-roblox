@@ -88,16 +88,8 @@ MarketplaceService.ProcessReceipt = function(receipt: { [string]: any }): Enum.P
 	return Enum.ProductPurchaseDecision.NotProcessedYet
 end
 
+-- (The animal a player walks about as is made, already dressed, by the Characters script.)
 local function welcome(player: Player)
-	player.CharacterAdded:Connect(function(character: Model)
-		-- wait for the avatar's own look to finish loading before dressing it
-		if not player:HasAppearanceLoaded() then
-			player.CharacterAppearanceLoaded:Wait()
-		end
-		if character.Parent then
-			dress(player)
-		end
-	end)
 	PlayerData.load(player)
 	if RunService:IsStudio() then
 		PlayerData.addChips(player, STUDIO_TEST_CHIPS, nil)

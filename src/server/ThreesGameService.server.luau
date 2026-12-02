@@ -21,6 +21,7 @@ local Rules = require(shared.ThreesRules)
 local Types = require(shared.Types)
 
 local Actions = require(shared:WaitForChild("Actions"))
+local Animal = require(shared:WaitForChild("Animal"))
 local PlayerData = require(script.Parent.PlayerData)
 local Seating = require(script.Parent.Seating)
 local TablePerks = require(script.Parent.TablePerks)
@@ -270,6 +271,20 @@ local function dealAnywayLater(T: GameTable)
 	end)
 end
 
+-- The house animal for seat p: the template marks where each sits and who it is; the
+-- animal itself is built from the character kit like everybody else.
+local function houseAnimal(model: Model, p: number): Model
+	local marker = model:WaitForChild("Bot" .. p) :: Model
+	local name = marker:GetAttribute("DisplayName")
+	local animal = Animal.seat(Animal.Presets.of(if typeof(name) == "string" then string.lower(name) else nil))
+	animal.Name = marker.Name
+	animal:SetAttribute("DisplayName", name)
+	animal:PivotTo(marker:GetPivot())
+	animal.Parent = model
+	marker:Destroy()
+	return animal
+end
+
 local function makeTable(index: number, spot: Vector3): GameTable
 	local model = template:Clone()
 	model.Name = "ThreesTable" .. index
@@ -293,7 +308,7 @@ local function makeTable(index: number, spot: Vector3): GameTable
 		local part = model:WaitForChild("Seat" .. p) :: Seat
 		local prompt = part:FindFirstChildOfClass("ProximityPrompt")
 		assert(prompt, "Seat" .. p .. " needs a ProximityPrompt")
-		local bot = model:WaitForChild("Bot" .. p) :: Model
+		local bot = houseAnimal(model, p)
 		prompt.ObjectText = "Table " .. index
 		T.seats[p] = {
 			part = part,

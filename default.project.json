@@ -79,6 +79,11 @@
       "ThreesIntro": {
         "$path": "src/first/ThreesIntro.client.luau"
       }
+    },
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
     }
   },
   "syncbackRules": {

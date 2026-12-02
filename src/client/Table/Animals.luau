@@ -12,8 +12,6 @@ local AnimalRig = require(script.Parent.Parent.AnimalRig)
 local Emotes = require(script.Parent.Emotes)
 local Scene = require(script.Parent.Scene)
 
-local EYE_HEIGHT = AnimalRig.EYE_HEIGHT
-
 local LOOK_RATE = 5 -- how quickly a head follows what it is watching
 local LOOK_YAW_MAX = 0.85
 local LOOK_UP_MAX, LOOK_DOWN_MAX = 0.3, 0.45
@@ -147,7 +145,7 @@ function Animals.step(dt: number, yourEye: Vector3)
 			local goalYaw, goalPitch = 0, 0
 			local target = lookTargets[p]
 			if target then
-				local at = animal.rig.rest:PointToObjectSpace(target) - Vector3.new(0, EYE_HEIGHT, 0)
+				local at = animal.rig.rest:PointToObjectSpace(target) - Vector3.new(0, animal.rig.eyeHeight, 0)
 				local you = animal.rig.rest:PointToObjectSpace(yourEye)
 				local toTarget, toYou = math.atan2(-at.X, -at.Z), math.atan2(-you.X, -you.Z)
 				goalYaw = math.clamp(toTarget * (1 - TOWARD_YOU) + toYou * TOWARD_YOU, -LOOK_YAW_MAX, LOOK_YAW_MAX)

@@ -5,7 +5,8 @@
 	Each animal is a handful of anchored meshes tagged with a Group attribute
 	("head", "armR", "armL" or "body"). There are no joints: a pose is applied by
 	placing every part from its resting spot, so a head can turn, an arm can lift and
-	the whole animal can hop or lean.
+	the whole animal can hop or lean. Where the head and arms turn about is written on
+	the model by whoever built it (shared Animal.seat).
 
 		local rig = AnimalRig.read(model)
 		AnimalRig.apply(rig, { yaw = 0.3, armR = math.rad(58) })
@@ -17,10 +18,11 @@
 
 local AnimalRig = {}
 
-AnimalRig.NECK = Vector3.new(0, 2.75, 0) -- the point a head turns about, in the animal's frame
-AnimalRig.SHOULDER_RIGHT = Vector3.new(-0.95, 2.3, -0.15) -- the point each arm swings about
-AnimalRig.SHOULDER_LEFT = Vector3.new(0.95, 2.3, -0.15)
-AnimalRig.EYE_HEIGHT = 4
+-- Used for a model that does not say where its own joints are.
+local NECK = Vector3.new(0, 2.75, 0) -- the point a head turns about, in the animal's frame
+local SHOULDER_RIGHT = Vector3.new(-0.95, 2.3, -0.15) -- the point each arm swings about
+local SHOULDER_LEFT = Vector3.new(0.95, 2.3, -0.15)
+local EYE_HEIGHT = 4
 
 -- Every field is optional; one left out is at rest.
 export type Pose = {
@@ -42,9 +44,18 @@ export type Rig = {
 	model: Model,
 	rest: CFrame,
 	pieces: { Piece },
-	eyes: Piece?,
-	glints: BasePart?,
+	neck: Vector3,
+	shoulderR: Vector3,
+	shoulderL: Vector3,
+	eyeHeight: number, -- studs above the pivot
+	eyes: Decal?, -- the open eyes and, shown instead for a blink, the shut ones
+	lids: Decal?,
 }
+
+local function vectorOn(model: Model, name: string, otherwise: Vector3): Vector3
+	local value = model:GetAttribute(name)
+	return if typeof(value) == "Vector3" then value else otherwise
+end
 
 -- Learns where an animal's parts rest. Nil if the model is not an animal that can be posed.
 function AnimalRig.read(model: Model): Rig?
@@ -52,7 +63,18 @@ function AnimalRig.read(model: Model): Rig?
 		return nil
 	end
 	local rest = model:GetPivot()
-	local rig: Rig = { model = model, rest = rest, pieces = {}, eyes = nil, glints = nil }
+	local height = model:GetAttribute("EyeHeight")
+	local rig: Rig = {
+		model = model,
+		rest = rest,
+		pieces = {},
+		neck = vectorOn(model, "Neck", NECK),
+		shoulderR = vectorOn(model, "ShoulderR", SHOULDER_RIGHT),
+		shoulderL = vectorOn(model, "ShoulderL", SHOULDER_LEFT),
+		eyeHeight = if typeof(height) == "number" then height else EYE_HEIGHT,
+		eyes = nil,
+		lids = nil,
+	}
 	for _, part in ipairs(model:GetDescendants()) do
 		if part:IsA("BasePart") then
 			AnimalRig.adopt(rig, part)
@@ -81,10 +103,10 @@ function AnimalRig.adopt(rig: Rig, part: BasePart)
 		size = part.Size,
 	}
 	table.insert(rig.pieces, piece)
-	if part.Name == "Eyes" then
-		rig.eyes = piece
-	elseif part.Name == "Glints" then
-		rig.glints = part
+	if part.Name == "Head" then
+		local eyes, lids = part:FindFirstChild("Eyes"), part:FindFirstChild("Lids")
+		rig.eyes = if eyes and eyes:IsA("Decal") then eyes else nil
+		rig.lids = if lids and lids:IsA("Decal") then lids else nil
 	end
 end
 
@@ -93,7 +115,7 @@ local function swing(body: CFrame, shoulder: Vector3, angle: number): CFrame
 end
 
 function AnimalRig.apply(rig: Rig, pose: Pose)
-	local neck = AnimalRig.NECK
+	local neck = rig.neck
 	local body = rig.rest
 		* CFrame.Angles(0, pose.turn or 0, 0)
 		* CFrame.new(0, pose.lift or 0, 0)
@@ -103,8 +125,8 @@ function AnimalRig.apply(rig: Rig, pose: Pose)
 		* CFrame.Angles(0, pose.yaw or 0, 0)
 		* CFrame.Angles(pose.pitch or 0, 0, pose.tilt or 0)
 		* CFrame.new(-neck)
-	local armR = swing(body, AnimalRig.SHOULDER_RIGHT, pose.armR or 0)
-	local armL = swing(body, AnimalRig.SHOULDER_LEFT, pose.armL or 0)
+	local armR = swing(body, rig.shoulderR, pose.armR or 0)
+	local armL = swing(body, rig.shoulderL, pose.armL or 0)
 	for _, piece in ipairs(rig.pieces) do
 		local group = piece.group
 		local frame = if group == "head"
@@ -118,13 +140,10 @@ end
 
 -- Shuts or opens the eyes.
 function AnimalRig.blink(rig: Rig, shut: boolean)
-	local eyes = rig.eyes
-	if eyes then
-		eyes.part.Size = if shut then eyes.size * Vector3.new(1, 0.1, 1) else eyes.size
-	end
-	local glints = rig.glints
-	if glints then
-		glints.Transparency = if shut then 1 else 0
+	local eyes, lids = rig.eyes, rig.lids
+	if eyes and lids then
+		eyes.Transparency = if shut then 1 else 0
+		lids.Transparency = if shut then 0 else 1
 	end
 end
 

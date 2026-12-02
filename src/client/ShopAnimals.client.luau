@@ -118,7 +118,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 		local rig = actor.rig
 		if (rig.rest.Position - eye).Magnitude <= NEAR then
 			local stance = rig.rest * CFrame.Angles(0, actor.turn, 0)
-			local at = stance:PointToObjectSpace(watched) - Vector3.new(0, AnimalRig.EYE_HEIGHT, 0)
+			local at = stance:PointToObjectSpace(watched) - Vector3.new(0, rig.eyeHeight, 0)
 			local level = math.sqrt(at.X * at.X + at.Z * at.Z)
 			local goalYaw = math.clamp(math.atan2(-at.X, -at.Z), -LOOK_YAW_MAX, LOOK_YAW_MAX)
 			local goalPitch = math.clamp(math.atan2(at.Y, level), -LOOK_DOWN_MAX, LOOK_UP_MAX)

@@ -9,9 +9,9 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerStorage = game:GetService("ServerStorage")
 
 local shared = ReplicatedStorage:WaitForChild("Threes")
+local Animal = require(shared.Animal)
 local Catalog = require(shared.Catalog)
 local Looks = require(shared.Looks)
 local Rules = require(shared.ThreesRules)
@@ -26,7 +26,6 @@ type SeatInfo = Types.SeatInfo
 type TableMeta = Types.TableMeta
 
 local State = shared:WaitForChild("Remotes"):WaitForChild("State") :: RemoteEvent
-local template = ServerStorage:WaitForChild("ThreesTableTemplate") :: Model
 
 export type SeatRecord = {
 	part: Seat,
@@ -35,8 +34,8 @@ export type SeatRecord = {
 	botName: string,
 	player: Player?,
 	ready: boolean,
-	skin: Model?, -- the animal sitting in for a player who wears a character
-	skinId: string?,
+	skin: Model?, -- the animal sitting in the chair for the player
+	skinId: string?, -- which character that is
 }
 
 export type GameTable = {
@@ -128,28 +127,23 @@ function Seating.inPlay(T: GameTable): boolean
 	return state ~= nil and (state.phase :: Types.Phase) ~= "over"
 end
 
--- A player who wears a character sits as that animal: it takes their chair and their own
--- avatar is hidden. Everyone else's client then brings it to life like any house animal.
+-- A player sits as the animal they walk about as, at a card table's size: it takes their
+-- chair while the one they walked in as is hidden. Every client then brings it to life
+-- like any house animal.
 function Seating.dressSeat(T: GameTable, p: number, seat: SeatRecord)
 	local player = seat.player
 	local profile = player and PlayerData.get(player)
-	local wornId = profile and profile.wearing[Catalog.CHARACTER]
-	local item = if wornId then Catalog.item(wornId) else nil
-	local source = if item and item.bot then template:FindFirstChild("Bot" .. item.bot) else nil
-	local wanted = if item and source then item.id else nil
+	local wanted = if profile then profile.wearing[Catalog.CHARACTER] or Animal.Presets.DEFAULT else nil
 	if seat.skinId ~= wanted then
 		if seat.skin then
 			seat.skin:Destroy()
 		end
 		seat.skin, seat.skinId = nil, wanted
-		if source and source:IsA("Model") then
-			local skin = source:Clone()
+		if wanted and profile then
+			local skin = Animal.seat(Animal.Presets.of(wanted))
 			skin.Name = "Bot" .. p
-			Looks.tint(skin, if item then item.tint else nil)
 			skin:PivotTo(seat.bot:GetPivot())
-			if profile then
-				Looks.dressAnimal(skin, profile.wearing) -- their hat and aura come to the table too
-			end
+			Looks.dressAnimal(skin, profile.wearing) -- their hat and aura come to the table too
 			skin.Parent = T.model
 			seat.skin = skin
 		end

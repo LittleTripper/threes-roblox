@@ -381,7 +381,7 @@ function PlayerData.wear(player: Player, kind: Types.ItemKind, id: string?): str
 		local item = Catalog.item(id)
 		if not item or item.kind ~= kind then
 			return "unknown"
-		elseif not profile.owned[id] then
+		elseif not profile.owned[id] and item.price > 0 then
 			return "locked"
 		end
 	end

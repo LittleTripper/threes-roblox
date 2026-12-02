@@ -3,8 +3,8 @@
 	Looks — everything a player can wear or show off: auras, hats, character colours
 	and win moments.
 
-	Shared so the server can dress the real avatar and the shop can dress the
-	mannequin with exactly the same thing. Everything is built from parts and
+	Shared so the server can dress the animal you walk about as and the shop can dress
+	its mannequin with exactly the same thing. Everything is built from parts and
 	Roblox's own particle textures: nothing to download, nothing to moderate.
 ]]
 
@@ -28,6 +28,7 @@ Looks.MOTE, Looks.RING, Looks.CHIP, Looks.SUITS = Common.MOTE, Common.RING, Comm
 -- The folder in ReplicatedStorage where the server keeps one still copy of every character,
 -- for the shop to draw its pictures from (see the server's Portraits script).
 Looks.PORTRAITS = "ThreesPortraits"
+Looks.NAME_PLATE = "ThreesName" -- the BillboardGui over a walking animal's head
 
 -- Puts the named hat on the character's head; nil (or an unknown name) takes it off.
 Looks.setHat = Hats.set
@@ -107,11 +108,9 @@ function Looks.setHidden(character: Model, hidden: boolean)
 			descendant.Enabled = not hidden
 		end
 	end
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid.DisplayDistanceType = if hidden
-			then Enum.HumanoidDisplayDistanceType.None
-			else Enum.HumanoidDisplayDistanceType.Viewer
+	local plate = character:FindFirstChild(Looks.NAME_PLATE, true)
+	if plate and plate:IsA("BillboardGui") then
+		plate.Enabled = not hidden
 	end
 end
 
