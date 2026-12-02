@@ -120,6 +120,19 @@ local function nextSeat(state: GameState, p: number): number
 end
 
 -- Runs after cards land on the pile: burn, refill, pick up ups, win, next turn.
+-- The game is over: every face-down card still on the table is turned up, seat by seat,
+-- so nobody is left wondering what they were sitting on. The cards stay where they are in
+-- the state; these events only say what to show.
+local function revealDowns(state: GameState, events: { GameEvent })
+	for q, player in ipairs(state.players) do
+		for slot, card in ipairs(player.downs) do
+			if typeof(card) == "table" then
+				table.insert(events, { type = "reveal", player = q, card = card, slot = slot })
+			end
+		end
+	end
+end
+
 local function afterPlacement(state: GameState, p: number, events: { GameEvent })
 	local config = state.config
 	local player = state.players[p]
@@ -159,6 +172,7 @@ local function afterPlacement(state: GameState, p: number, events: { GameEvent }
 		state.phase = "over"
 		state.winner = p
 		table.insert(events, { type = "win", player = p })
+		revealDowns(state, events)
 		return
 	end
 

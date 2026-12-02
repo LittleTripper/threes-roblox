@@ -66,6 +66,7 @@ export type EventType =
 	| "flipFail"
 	| "pickup"
 	| "win"
+	| "reveal"
 
 export type BurnReason = "ten" | "fourOfAKind"
 
@@ -79,6 +80,7 @@ export type BurnReason = "ten" | "fourOfAKind"
 --   pickup    cards
 --   turn      extra (true when the same player goes again)
 --   begin     openingRank
+--   reveal    card, slot (a face-down card still on the table when the game ended)
 export type GameEvent = {
 	type: EventType,
 	player: number,
@@ -98,6 +100,7 @@ export type PlayerView = {
 	ups: { Card },
 	upsChosen: boolean,
 	downs: { boolean }, -- true where a face-down card is still on the table
+	revealed: { Card | false }?, -- once the game is over: what each of those cards was
 	stage: Stage,
 	hand: { Card }?,
 }

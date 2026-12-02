@@ -1,7 +1,8 @@
 --!strict
 --[[
 	Playback — shows one thing that happened at the table: a card thrown on the
-	pile, the pile cleared, a blind flip, a pick-up, a win. Each yields until its
+	pile, the pile cleared, a blind flip, a pick-up, a win, the cards turned up after
+	it. Each yields until its
 	moment is over, so moments play one after another in the order they happened.
 ]]
 
@@ -169,6 +170,54 @@ local function showTakeUps(event: GameEvent)
 	task.wait(0.4)
 end
 
+local SWEEP_SECONDS = 0.4
+local CHEER_SECONDS = 1.1 -- the winner's moment, before the table is tidied
+
+-- The game is over: everything still lying about slides back to the deck, so the table is
+-- clear for the face-down cards to be turned up (and has far fewer cards on it meanwhile).
+local function sweepTable()
+	local home = TableCards.deckTop()
+	local function sweep(part: BasePart)
+		Motion.flyAway(part, home, SWEEP_SECONDS, 0.8)
+	end
+	for _, part in ipairs(TableCards.pile) do
+		sweep(part)
+	end
+	TableCards.pile = {}
+	for p = 1, Scene.seatCount do
+		local ups, fan = TableCards.ups[p], TableCards.hands[p]
+		if ups then
+			for _, part in ups do
+				sweep(part)
+			end
+		end
+		if fan then
+			for _, part in ipairs(fan) do
+				sweep(part)
+			end
+		end
+		TableCards.ups[p], TableCards.hands[p] = {}, {}
+	end
+	Effects.cue("clear")
+	task.wait(SWEEP_SECONDS + 0.15)
+end
+
+-- A face-down card nobody got to play, turned up where it lies.
+local function showReveal(event: GameEvent)
+	local card, slot = event.card, event.slot
+	if not card or not slot then
+		return
+	end
+	local p = event.player
+	local part = TableCards.place(CardFactory.new(card), takeDown(p, slot))
+	local row = TableCards.downs[p] or {}
+	row[slot] = part
+	TableCards.downs[p] = row
+	Effects.cardSound()
+	Motion.fly(part, Scene.slotPose(p, slot, true), 0.38, 1.1)
+	task.wait(0.24)
+end
+
 local function showWin(event: GameEvent)
 	Effects.cue("win")
 	Effects.shockwave(Scene.pileTopPosition(), CardFactory.GOLD)
@@ -181,6 +230,8 @@ local function showWin(event: GameEvent)
 	for seat = 1, Scene.seatCount do
 		Animals.emote(seat, if seat == event.player then "cheer" else "shake")
 	end
+	task.wait(CHEER_SECONDS)
+	sweepTable()
 end
 
 local SHOW: { [string]: (GameEvent) -> () } = {
@@ -191,6 +242,7 @@ local SHOW: { [string]: (GameEvent) -> () } = {
 	draw = showDraw,
 	takeUps = showTakeUps,
 	win = showWin,
+	reveal = showReveal,
 }
 
 -- Shows one event. Yields until its moment is over.

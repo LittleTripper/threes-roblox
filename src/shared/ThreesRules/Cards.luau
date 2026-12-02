@@ -44,4 +44,9 @@ function Cards.copyCards(list: { Card }): { Card }
 	return out
 end
 
+-- A copy of a face-down row: a card, or false where the slot has been played.
+function Cards.copyDowns(downs: { Card | false }): { Card | false }
+	return table.clone(downs)
+end
+
 return Cards

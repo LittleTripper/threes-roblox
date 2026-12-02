@@ -266,7 +266,7 @@ local function playEvents(events: { GameEvent })
 			end
 		elseif event.type == "takeUps" then
 			TableView.play(event)
-		elseif event.type == "draw" or event.type == "win" then
+		elseif event.type == "draw" or event.type == "win" or event.type == "reveal" then
 			TableView.play(event)
 		end
 		-- the lesson comes after the move it explains has been seen

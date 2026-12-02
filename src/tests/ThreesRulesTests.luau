@@ -395,6 +395,34 @@ return function(): Report
 		expect(not Rules.play(state, 2, ids(state.players[2].hand, 5)), "no moves after the win")
 	end)
 
+	test("the game ending turns up every face-down card left on the table", function()
+		local state = position({
+			players = {
+				{ downs = { false, false, 10 } :: { number | false } },
+				{ hand = { 5 }, downs = { 4, false, 9 } :: { number | false } },
+			},
+			pile = { 14 },
+		})
+		local before = Rules.viewFor(state, 1).players[2]
+		expect(before.revealed == nil, "nothing is shown while the game is on")
+		local ok, events = Rules.flipDown(state, 1, 3)
+		expect(ok, "the winning flip")
+		local shown: { [number]: number } = {}
+		for _, event in ipairs(if typeof(events) == "table" then events else {}) do
+			if event.type == "reveal" then
+				expect(event.player == 2 and event.card ~= nil and event.slot ~= nil, "whose card and where")
+				shown[event.slot or 0] = if event.card then event.card.rank else 0
+			end
+		end
+		expect(shown[1] == 4 and shown[2] == nil and shown[3] == 9, "the two cards left, in their slots")
+		for viewer = 1, 2 do
+			local revealed = Rules.viewFor(state, viewer).players[2].revealed
+			expect(revealed ~= nil, "the view of a finished game shows them")
+			local first, second = (revealed :: { Card | false })[1], (revealed :: { Card | false })[2]
+			expect(typeof(first) == "table" and first.rank == 4 and second == false, "as cards, with gaps")
+		end
+	end)
+
 	test("views hide other hands, all downs and the draw pile", function()
 		local state = Rules.newGame(3, makeRng(5))
 		Rules.beginPlay(state)

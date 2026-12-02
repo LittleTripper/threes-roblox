@@ -211,8 +211,13 @@ function Table.sync(view: View, names: { string })
 	if view.drawCount > 0 then
 		TableCards.placeDeck(Scene.deckHeight(view.drawCount), Scene.drawPose(view.drawCount))
 	end
-	for i, card in ipairs(view.pile) do
-		TableCards.placeOnPile(card, Scene.pilePose(i, #view.pile))
+	-- A finished game leaves only the face-down cards on the table, turned up (Playback
+	-- sweeps the rest away after the win).
+	local over = view.phase == "over"
+	if not over then
+		for i, card in ipairs(view.pile) do
+			TableCards.placeOnPile(card, Scene.pilePose(i, #view.pile))
+		end
 	end
 
 	-- nothing you can play: the pile itself asks to be taken
@@ -222,15 +227,20 @@ function Table.sync(view: View, names: { string })
 		CardFactory.pulse(topOfPile, CardFactory.ORANGE)
 	end
 	-- game over: the deck glows; tap it to deal again
-	if view.phase == "over" then
+	if over then
 		local deck = TableCards.draw or TableCards.placeDeck(Scene.deckHeight(DECK_SIZE), Scene.drawPose(DECK_SIZE))
 		CardFactory.pulse(deck, CardFactory.GOLD)
 	end
 
 	for p, info in ipairs(view.players) do
 		local downs: { [number]: BasePart } = {}
+		for slot, card in ipairs(info.revealed or {}) do
+			if typeof(card) == "table" then
+				downs[slot] = TableCards.place(CardFactory.new(card, true), Scene.slotPose(p, slot, true))
+			end
+		end
 		for slot, present in ipairs(info.downs) do
-			if present then
+			if present and not over then
 				local part = TableCards.place(CardFactory.new(nil), Scene.slotPose(p, slot, false))
 				if p == you then
 					part.CanQuery = true
@@ -245,14 +255,14 @@ function Table.sync(view: View, names: { string })
 		TableCards.downs[p] = downs
 
 		local ups: { [number]: BasePart } = {}
-		for slot, card in ipairs(info.ups) do
+		for slot, card in ipairs(if over then {} else info.ups) do
 			ups[slot] = TableCards.place(CardFactory.new(card, true), Scene.slotPose(p, slot, true))
 		end
 		TableCards.ups[p] = ups
 
 		local fan: { BasePart } = {}
 		if p ~= you then
-			for i = 1, math.min(info.handCount, OPPONENT_FAN_MAX) do
+			for i = 1, if over then 0 else math.min(info.handCount, OPPONENT_FAN_MAX) do
 				fan[i] = TableCards.place(TableCards.fanCard(), Scene.opponentHandPose(p, i, info.handCount))
 			end
 			Plates.set(p, names[p] or "")

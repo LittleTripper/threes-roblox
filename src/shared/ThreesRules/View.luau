@@ -17,7 +17,8 @@ type PlayerView = Types.PlayerView
 local View = {}
 
 -- A copy of the game safe to send to player `viewer` (nil = spectator).
--- Never contains other players' hands, anyone's downs, or the draw pile.
+-- Never contains other players' hands or the draw pile, nor anyone's downs until the game
+-- is over (then they are all turned up: see `revealed`).
 function View.viewFor(state: GameState, viewer: number?): View
 	local view: View = {
 		phase = state.phase,
@@ -36,6 +37,7 @@ function View.viewFor(state: GameState, viewer: number?): View
 		table.insert(view.pileTop, state.pile[i])
 	end
 	local showUps = state.phase ~= "setup"
+	local over = state.phase == "over"
 	for p, player in ipairs(state.players) do
 		local downs: { boolean } = {}
 		for slot, card in ipairs(player.downs) do
@@ -47,6 +49,7 @@ function View.viewFor(state: GameState, viewer: number?): View
 			upsChosen = player.upsChosen,
 			downs = downs,
 			stage = Legal.stage(state, p),
+			revealed = if over then Cards.copyDowns(player.downs) else nil,
 		}
 		if p == viewer then
 			entry.hand = Cards.copyCards(player.hand)
