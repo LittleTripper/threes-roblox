@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local shared = ReplicatedStorage:WaitForChild("Threes")
+local Animal = require(shared:WaitForChild("Animal"))
 local Catalog = require(shared:WaitForChild("Catalog"))
 local Looks = require(shared:WaitForChild("Looks"))
 local Types = require(shared:WaitForChild("Types"))
@@ -68,6 +69,8 @@ local function viewOf(subject: Vector3, back: number, up: number, aside: number)
 	return CFrame.lookAt(eye, subject)
 end
 
+local worn: { [string]: string } = {} -- what you wear, as last told (see showWearing)
+
 local function clearMannequin()
 	if mannequin then
 		mannequin:Destroy()
@@ -75,44 +78,32 @@ local function clearMannequin()
 	end
 end
 
--- Stands a copy of your avatar on the stage. Returns it, or nil if there is nothing to copy.
-local function standMannequin(): Model?
-	clearMannequin()
-	local character = player.Character
+-- Stands an animal on the stage dressed in `wearing` (item ids by kind): you, as you would
+-- look. Built afresh only when the animal itself would differ; a hat or an aura is put on
+-- the one already standing there.
+local function standMannequin(wearing: { [string]: string }): Model?
 	local platform = stage()
-	if not character or not platform then
+	if not platform then
 		return nil
 	end
-	character.Archivable = true
-	local copy = character:Clone()
-	character.Archivable = false
-	for _, descendant in ipairs(copy:GetDescendants()) do
-		if descendant:IsA("BasePart") then
-			descendant.Anchored = true
-			descendant.CanCollide = false
-			descendant.CanQuery = false
-			descendant.LocalTransparencyModifier = 0
-			if descendant.Name == "ThreesAura" then
-				descendant.Transparency = 1 -- the aura's unseen box stays unseen
-			end
-		elseif descendant:IsA("LuaSourceContainer") or descendant:IsA("Sound") then
-			descendant:Destroy()
-		end
+	local signature = Animal.signature(wearing)
+	local standing = mannequin
+	if standing and standing:GetAttribute("Look") == signature then
+		Looks.dressAnimal(standing, wearing)
+		return standing
 	end
-	local humanoid = copy:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	end
-	copy.Name = "ShopMannequin"
-	local height = copy:GetExtentsSize().Y
-	copy:PivotTo(
-		CFrame.new(platform.Position + Vector3.new(0, platform.Size.X / 2 + height / 2, 0))
-			* CFrame.Angles(0, math.pi / 2, 0)
+	clearMannequin()
+	local model = Animal.stand(Animal.lookFor(wearing))
+	model.Name = "ShopMannequin"
+	model:SetAttribute("Look", signature)
+	model:PivotTo(
+		CFrame.new(platform.Position + Vector3.new(0, platform.Size.X / 2, 0)) * CFrame.Angles(0, math.pi / 2, 0)
 	)
-	copy.Parent = workspace
-	mannequin = copy
+	model.Parent = workspace
+	mannequin = model
 	turned = 0
-	return copy
+	Looks.dressAnimal(model, wearing)
+	return model
 end
 
 local function nameOver(model: Model, text: string)
@@ -219,10 +210,9 @@ function Showroom.showKind(kind: Types.ItemKind)
 			goal = viewOf(sum / count + Vector3.new(0, 1.2, 0), 23, 3.6, 0)
 		end
 	else
-		if not mannequin then
-			standMannequin()
-		end
-		goal = viewOf(platform.Position + Vector3.new(0, 2.6, 0), 13.5, 1.8, 2.5)
+		standMannequin(worn)
+		-- far enough back to see you from ears to feet above the shop's panel
+		goal = viewOf(platform.Position + Vector3.new(0, 3.3, 0), 17, 1.6, 2.5)
 	end
 end
 
@@ -250,17 +240,14 @@ function Showroom.showItem(item: Item, wearing: { [string]: string })
 		end
 		return
 	end
-	local model = mannequin or standMannequin()
 	local platform = stage()
 	if item.kind == Catalog.WIN and platform then
 		Looks.celebrate(workspace, platform.Position + Vector3.new(0, 2, 0), item.id)
 	end
-	if model then
-		-- what you already wear, with this item swapped in
-		local look = table.clone(wearing)
-		look[item.kind] = item.id
-		Looks.dress(model, look)
-	end
+	-- what you already wear, with this item swapped in
+	local look = table.clone(wearing)
+	look[item.kind] = item.id
+	standMannequin(look)
 end
 
 -- Tapping a character on its plinth picks it, the same as tapping its card.
@@ -297,8 +284,9 @@ end)
 
 -- Dresses your copy in exactly what you wear (after buying, wearing or taking off).
 function Showroom.showWearing(wearing: { [string]: string })
+	worn = wearing
 	if mannequin then
-		Looks.dress(mannequin, wearing)
+		standMannequin(wearing)
 	end
 end
 

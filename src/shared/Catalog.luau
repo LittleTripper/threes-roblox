@@ -20,13 +20,94 @@ Catalog.CHARACTER = "character" -- the animal you are, walking about and at the 
 Catalog.AURA = "aura" -- a glow that follows you
 Catalog.HAT = "hat"
 Catalog.WIN = "win" -- what bursts over the table when you win a game
-Catalog.KINDS = { Catalog.CHARACTER, Catalog.AURA, Catalog.HAT, Catalog.WIN }
+-- Layers: each changes one thing about the animal you chose. Take one off and that part
+-- goes back to the character's own.
+Catalog.FUR = "fur"
+Catalog.PATTERN = "pattern" -- markings on the head
+Catalog.EYES = "eyes"
+Catalog.MOUTH = "mouth"
+Catalog.TOP = "top"
+Catalog.NECK = "neck" -- a scarf or a bow tie
+Catalog.LAYERS = { Catalog.FUR, Catalog.PATTERN, Catalog.EYES, Catalog.MOUTH, Catalog.TOP, Catalog.NECK }
+Catalog.KINDS = {
+	Catalog.CHARACTER,
+	Catalog.FUR,
+	Catalog.PATTERN,
+	Catalog.EYES,
+	Catalog.MOUTH,
+	Catalog.TOP,
+	Catalog.NECK,
+	Catalog.AURA,
+	Catalog.HAT,
+	Catalog.WIN,
+}
 
 Catalog.PAY_FOR_PLAYING = 20 -- chips for finishing a game
 Catalog.PAY_FOR_WINNING = 30 -- and this many more for winning it
 Catalog.STARTING_CHIPS = 100
 
 Catalog.ITEMS = {
+	-- layers (see Catalog.LAYERS). Free ones are there for everybody from the start.
+	{ id = "fur_cream", kind = "fur", name = "Cream", price = 0, color = rgb(246, 236, 214) },
+	{ id = "fur_grey", kind = "fur", name = "Grey", price = 0, color = rgb(126, 134, 156) },
+	{ id = "fur_ginger", kind = "fur", name = "Ginger", price = 0, color = rgb(226, 122, 56) },
+	{ id = "fur_brown", kind = "fur", name = "Brown", price = 60, color = rgb(150, 98, 60) },
+	{ id = "fur_white", kind = "fur", name = "Snow", price = 60, color = rgb(250, 250, 250) },
+	{ id = "fur_black", kind = "fur", name = "Midnight", price = 120, color = rgb(48, 46, 56) },
+	{ id = "fur_gold", kind = "fur", name = "Gold", price = 200, color = rgb(232, 186, 84) },
+	{ id = "fur_mint", kind = "fur", name = "Mint", price = 350, color = rgb(160, 220, 190) },
+	{ id = "fur_rose", kind = "fur", name = "Rose", price = 350, color = rgb(244, 170, 190) },
+	{ id = "fur_sky", kind = "fur", name = "Sky", price = 350, color = rgb(150, 196, 240) },
+	{ id = "pattern_tabby", kind = "pattern", name = "Tabby", price = 80, picture = "tabby" },
+	{ id = "pattern_mask", kind = "pattern", name = "Mask", price = 80, picture = "mask" },
+	{ id = "pattern_patch", kind = "pattern", name = "Patch", price = 120, picture = "patch" },
+	{ id = "eyes_round", kind = "eyes", name = "Bright", price = 0, picture = "round" },
+	{ id = "eyes_dot", kind = "eyes", name = "Button", price = 40, picture = "dot" },
+	{ id = "eyes_happy", kind = "eyes", name = "Smiling", price = 80, picture = "happy" },
+	{ id = "mouth_smile", kind = "mouth", name = "Smile", price = 0, picture = "smile" },
+	{ id = "mouth_flat", kind = "mouth", name = "Calm", price = 40, picture = "flat" },
+	{ id = "mouth_tongue", kind = "mouth", name = "Cheeky", price = 80, picture = "tongue" },
+	{ id = "top_none", kind = "top", name = "Bare fur", price = 0, picture = "none" },
+	{ id = "top_cream", kind = "top", name = "Cream", price = 40, color = rgb(246, 240, 226) },
+	{ id = "top_navy", kind = "top", name = "Navy", price = 40, color = rgb(44, 58, 92) },
+	{ id = "top_green", kind = "top", name = "Green", price = 40, color = rgb(54, 124, 78) },
+	{ id = "top_red", kind = "top", name = "Red", price = 60, color = rgb(190, 50, 56) },
+	{ id = "top_purple", kind = "top", name = "Purple", price = 80, color = rgb(104, 60, 140) },
+	{ id = "top_black", kind = "top", name = "Black", price = 120, color = rgb(34, 32, 38) },
+	{ id = "top_gold", kind = "top", name = "Gold", price = 200, color = rgb(226, 184, 84) },
+	{
+		id = "neck_scarf_red",
+		kind = "neck",
+		name = "Red scarf",
+		price = 60,
+		picture = "scarf",
+		color = rgb(196, 52, 48),
+	},
+	{
+		id = "neck_scarf_green",
+		kind = "neck",
+		name = "Green scarf",
+		price = 60,
+		picture = "scarf",
+		color = rgb(80, 150, 90),
+	},
+	{
+		id = "neck_bow_blue",
+		kind = "neck",
+		name = "Blue bow",
+		price = 60,
+		picture = "bowtie",
+		color = rgb(52, 92, 170),
+	},
+	{ id = "neck_bow_red", kind = "neck", name = "Red bow", price = 60, picture = "bowtie", color = rgb(200, 50, 50) },
+	{
+		id = "neck_bow_gold",
+		kind = "neck",
+		name = "Gold bow",
+		price = 150,
+		picture = "bowtie",
+		color = rgb(226, 184, 84),
+	},
 	-- characters: who you are, everywhere (their looks are in Animal/Presets). The free
 	-- ones are where everybody starts.
 	{ id = "mittens", kind = "character", name = "Mittens", price = 0, bot = 1 },

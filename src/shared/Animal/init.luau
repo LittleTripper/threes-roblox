@@ -23,6 +23,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Catalog = require(script.Parent.Catalog)
 local Types = require(script.Parent.Types)
 local Pictures = require(script.Pictures)
 local Presets = require(script.Presets)
@@ -70,6 +71,62 @@ local BLUSH = Color3.fromRGB(240, 150, 150)
 local FRONT, BACK = Enum.NormalId.Front, Enum.NormalId.Back
 
 local KIT_NAME = { cat = "Cat", fox = "Fox", bunny = "Bunny", bear = "Bear" }
+
+local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+
+-- Markings take their colour from the fur they are on: a mask is paler, the rest darker.
+local function markingOn(fur: Color3, pattern: string): Color3
+	return if pattern == "mask" then fur:Lerp(WHITE, 0.72) else fur:Lerp(BLACK, 0.32)
+end
+
+-- The look of what a player wears: the character they chose, changed by each layer they
+-- have on (Catalog.LAYERS). `wearing` is item ids by kind, as in a profile.
+function Animal.lookFor(wearing: { [string]: string }): Look
+	local look = table.clone(Presets.of(wearing[Catalog.CHARACTER]))
+	local function worn(kind: string): Types.Item?
+		local id = wearing[kind]
+		local item = if id then Catalog.item(id) else nil
+		return if item and item.kind == kind then item else nil
+	end
+	local fur, pattern = worn(Catalog.FUR), worn(Catalog.PATTERN)
+	if fur and fur.color then
+		look.fur = fur.color
+	end
+	if pattern and pattern.picture then
+		look.pattern = pattern.picture
+	end
+	if look.pattern and (fur or pattern) then
+		look.patternColor = markingOn(look.fur, look.pattern)
+	end
+	local eyes, mouth = worn(Catalog.EYES), worn(Catalog.MOUTH)
+	if eyes and eyes.picture then
+		look.eyes = eyes.picture
+	end
+	if mouth and mouth.picture then
+		look.mouth = mouth.picture
+	end
+	local top = worn(Catalog.TOP)
+	if top and top.color then
+		look.top, look.sleeves = top.color, true
+	elseif top then -- bare fur
+		look.top, look.sleeves, look.print = nil, false, nil
+	end
+	local neck = worn(Catalog.NECK)
+	if neck and neck.picture then
+		look.neck, look.neckColor = neck.picture, neck.color
+	end
+	return look
+end
+
+-- One string that changes whenever the look of what is worn does: for telling whether an
+-- animal already built still matches.
+function Animal.signature(wearing: { [string]: string }): string
+	local parts = { wearing[Catalog.CHARACTER] or Presets.DEFAULT }
+	for _, kind in ipairs(Catalog.LAYERS) do
+		table.insert(parts, wearing[kind] or "")
+	end
+	return table.concat(parts, "/")
+end
 
 local function kit(): Model
 	local found = ReplicatedStorage:FindFirstChild(Animal.KIT)

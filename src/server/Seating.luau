@@ -35,7 +35,7 @@ export type SeatRecord = {
 	player: Player?,
 	ready: boolean,
 	skin: Model?, -- the animal sitting in the chair for the player
-	skinId: string?, -- which character that is
+	skinId: string?, -- the signature of the look it was built from
 }
 
 export type GameTable = {
@@ -133,14 +133,14 @@ end
 function Seating.dressSeat(T: GameTable, p: number, seat: SeatRecord)
 	local player = seat.player
 	local profile = player and PlayerData.get(player)
-	local wanted = if profile then profile.wearing[Catalog.CHARACTER] or Animal.Presets.DEFAULT else nil
+	local wanted = if profile then Animal.signature(profile.wearing) else nil
 	if seat.skinId ~= wanted then
 		if seat.skin then
 			seat.skin:Destroy()
 		end
 		seat.skin, seat.skinId = nil, wanted
 		if wanted and profile then
-			local skin = Animal.seat(Animal.Presets.of(wanted))
+			local skin = Animal.seat(Animal.lookFor(profile.wearing))
 			skin.Name = "Bot" .. p
 			skin:PivotTo(seat.bot:GetPivot())
 			Looks.dressAnimal(skin, profile.wearing) -- their hat and aura come to the table too

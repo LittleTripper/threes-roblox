@@ -46,16 +46,28 @@ local ARRIVAL_WAIT_SECONDS = 20 -- how long to wait for the intro and the profil
 local OFFER_AFTER_ARRIVAL_SECONDS = 1.2 -- a moment to see the square before the daily reward appears
 local CHIPS_TAB = "chips"
 local TABS = {
-	{ key = Catalog.CHARACTER, text = "CHARACTERS" },
-	{ key = Catalog.AURA, text = "AURAS" },
+	{ key = Catalog.CHARACTER, text = "ANIMAL" },
+	{ key = Catalog.FUR, text = "FUR" },
+	{ key = Catalog.PATTERN, text = "MARKS" },
+	{ key = Catalog.EYES, text = "EYES" },
+	{ key = Catalog.MOUTH, text = "MOUTH" },
+	{ key = Catalog.TOP, text = "TOP" },
+	{ key = Catalog.NECK, text = "NECK" },
 	{ key = Catalog.HAT, text = "HATS" },
-	{ key = Catalog.WIN, text = "WIN MOMENTS" },
+	{ key = Catalog.AURA, text = "AURAS" },
+	{ key = Catalog.WIN, text = "WINS" },
 	{ key = CHIPS_TAB, text = "CHIPS" },
 }
 local KIND_HINT: { [string]: string } = {
-	[Catalog.CHARACTER] = "Who you are at the card table.",
+	[Catalog.CHARACTER] = "Who you are, everywhere.",
+	[Catalog.FUR] = "The colour of your fur.",
+	[Catalog.PATTERN] = "Markings on your head.",
+	[Catalog.EYES] = "Your eyes.",
+	[Catalog.MOUTH] = "Your mouth.",
+	[Catalog.TOP] = "What you wear.",
+	[Catalog.NECK] = "A scarf or a bow tie.",
 	[Catalog.AURA] = "A glow that follows you.",
-	[Catalog.HAT] = "For your own avatar.",
+	[Catalog.HAT] = "On your head, everywhere.",
 	[Catalog.WIN] = "Plays over the table when you win.",
 	[CHIPS_TAB] = "Play a game to earn chips, or top up here.",
 }
@@ -153,7 +165,7 @@ local function cards(): { Card }
 				title = item.name,
 				tag = tag,
 				tagColor = color,
-				swatch = SWATCH[item.id] or (item.tint and item.tint.fur) or Theme.gold,
+				swatch = SWATCH[item.id] or item.color or (item.tint and item.tint.fur) or Theme.gold,
 				kind = item.kind,
 			})
 		end

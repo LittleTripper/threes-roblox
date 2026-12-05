@@ -13,7 +13,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage:WaitForChild("Threes")
 local Animal = require(shared.Animal)
-local Catalog = require(shared.Catalog)
 local Looks = require(shared.Looks)
 local Types = require(shared.Types)
 
@@ -29,7 +28,7 @@ local SPAWN_RISE = 4.5 -- studs above the spawn pad an animal is set down from
 local PLATE_RISE = 2.6 -- studs above the middle of the head
 local PLATE_COLOR = Color3.fromRGB(246, 240, 226)
 local PLATE_FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
-local CHARACTER_WORN = "Character" -- attribute on a walker: the item id it was built from
+local LOOK_WORN = "Look" -- attribute on a walker: the signature of the look it was built from
 
 Players.CharacterAutoLoads = false
 
@@ -64,9 +63,9 @@ local function namePlate(walker: Model, text: string)
 	plate.Parent = head
 end
 
-local function wornId(player: Player): string
+local function wearing(player: Player): { [string]: string }
 	local profile = PlayerData.get(player)
-	return (profile and profile.wearing[Catalog.CHARACTER]) or Animal.Presets.DEFAULT
+	return if profile then profile.wearing else {}
 end
 
 -- Makes the player's animal and puts them in it, at `at` or the spawn pad.
@@ -74,10 +73,10 @@ local function give(player: Player, at: CFrame?)
 	if not player.Parent then
 		return
 	end
-	local id = wornId(player)
-	local walker = Animal.walker(Animal.Presets.of(id))
+	local worn = wearing(player)
+	local walker = Animal.walker(Animal.lookFor(worn))
 	walker.Name = player.Name
-	walker:SetAttribute(CHARACTER_WORN, id)
+	walker:SetAttribute(LOOK_WORN, Animal.signature(worn))
 	namePlate(walker, player.DisplayName)
 	local profile = PlayerData.get(player)
 	if profile then
@@ -109,10 +108,10 @@ local function give(player: Player, at: CFrame?)
 	end
 end
 
--- A different animal chosen: change into it where they stand, or as soon as they get up.
+-- A different animal or layer chosen: change into it where they stand, or as soon as they get up.
 PlayerData.onChanged(function(player: Player, _profile: Profile)
 	local walker = player.Character
-	if not walker or walker:GetAttribute(CHARACTER_WORN) == wornId(player) then
+	if not walker or walker:GetAttribute(LOOK_WORN) == Animal.signature(wearing(player)) then
 		return
 	end
 	local humanoid = walker:FindFirstChildOfClass("Humanoid")

@@ -187,6 +187,8 @@ export type Item = {
 	price: number, -- in chips
 	bot: number?, -- characters: which of the table's animals this is built from
 	tint: Tint?, -- characters: its own colours, when it is not the house animal itself
+	color: Color3?, -- layers: the colour this one gives (a fur, a top, a scarf)
+	picture: string?, -- layers: which picture it is (a key of Animal/Pictures), or "none"
 }
 
 -- What an animal looks like: a species and the layers painted on it. Colours left out

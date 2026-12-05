@@ -16,6 +16,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Vide = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Vide"))
+local Animal = require(ReplicatedStorage:WaitForChild("Threes"):WaitForChild("Animal"))
+local Catalog = require(ReplicatedStorage:WaitForChild("Threes"):WaitForChild("Catalog"))
 local Looks = require(ReplicatedStorage:WaitForChild("Threes"):WaitForChild("Looks"))
 
 local ModelWindow = require(script.Parent.Parent.Ui.ModelWindow)
@@ -94,6 +96,13 @@ local function character(id: string): Built?
 	return window(animal:Clone(), Vector3.new(0.7, 4.5, -8), Vector3.new(0, 3.9, 0))
 end
 
+-- A layer, shown on the animal everybody starts as.
+local function layer(kind: string, id: string): Built
+	local animal = Animal.seat(Animal.lookFor({ [kind] = id }))
+	animal:PivotTo(CFrame.new())
+	return window(animal, Vector3.new(0.7, 4.5, -8), Vector3.new(0, 3.9, 0))
+end
+
 local function hat(id: string): Built?
 	local model = Looks.buildHat(id, CFrame.new())
 	return if model then window(model, Vector3.new(1.1, 1.9, -3.9), Vector3.new(0, 0.55, 0)) else nil
@@ -115,6 +124,8 @@ local function build(picture: Picture): Built
 	local built: Built? = nil
 	if kind == "character" then
 		built = character(id)
+	elseif table.find(Catalog.LAYERS, kind) then
+		built = layer(kind, id)
 	elseif kind == "hat" then
 		built = hat(id)
 	elseif kind == "aura" then
