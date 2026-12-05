@@ -11,7 +11,10 @@
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local Animal = require(ReplicatedStorage:WaitForChild("Threes"):WaitForChild("Animal"))
 
 local AnimalRig = require(script.Parent:WaitForChild("AnimalRig"))
 
@@ -107,8 +110,8 @@ RunService.Heartbeat:Connect(function(dt: number)
 		return
 	end
 	local eye = camera.CFrame.Position
-	local character = player.Character
-	local head = character and character:FindFirstChild("Head")
+	local body = player.Character and Animal.bodyOf(player.Character)
+	local head = body and body:FindFirstChild("Head")
 	-- they watch you, not the camera; from the shop's own screen there is no difference
 	local watched = if head and head:IsA("BasePart") then head.Position else eye
 	local now = os.clock()

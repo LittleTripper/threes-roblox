@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local shared = ReplicatedStorage:WaitForChild("Threes")
+local Animal = require(shared:WaitForChild("Animal"))
 local Townsfolk = require(shared:WaitForChild("Townsfolk"))
 
 local AnimalRig = require(script.Parent:WaitForChild("AnimalRig"))
@@ -216,15 +217,15 @@ end
 -- Your own animal steps out of the picture while somebody talks to you: you are stood
 -- right in front of them, which is where the camera wants to be.
 local function showYou(shown: boolean)
-	local character = player.Character
-	if not character then
+	local body = player.Character and Animal.bodyOf(player.Character)
+	if not body then
 		return
 	end
-	for _, item in ipairs(character:GetDescendants()) do
+	for _, item in ipairs(body:GetDescendants()) do
 		if item:IsA("BasePart") or item:IsA("Decal") then
 			item.LocalTransparencyModifier = if shown then 0 else 1
-		elseif item:IsA("BillboardGui") then
-			item.Enabled = shown
+		elseif item:IsA("BillboardGui") or item:IsA("ParticleEmitter") or item:IsA("Light") then
+			item.Enabled = shown -- (your aura would sparkle in front of the camera)
 		end
 	end
 end

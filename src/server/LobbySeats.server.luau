@@ -2,7 +2,8 @@
 --[[
 	LobbySeats — sitting on the benches and armchairs around the lobby.
 
-	Those seats do not grab a player who brushes past. Each carries a "Sit" prompt
+	Those seats do not grab a player who brushes past (their animal would be sat down
+	without asking). Each carries a "Sit" prompt
 	(built by the lobby builder's Kit.seat) and this script sits you down when you
 	use it. Card-table seats are not these: ThreesGameService looks after those.
 ]]

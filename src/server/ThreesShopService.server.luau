@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local shared = ReplicatedStorage:WaitForChild("Threes")
+local Animal = require(shared.Animal)
 local Catalog = require(shared.Catalog)
 local Looks = require(shared.Looks)
 local Types = require(shared.Types)
@@ -33,10 +34,10 @@ local MIN_REQUEST_GAP = 0.2 -- seconds; faster requests from one player are drop
 local lastRequest: { [Player]: number } = {}
 
 local function dress(player: Player)
-	local character = player.Character
+	local body = player.Character and Animal.bodyOf(player.Character)
 	local profile = PlayerData.get(player)
-	if character and profile then
-		Looks.dress(character, profile.wearing)
+	if body and profile then
+		Looks.dress(body, profile.wearing)
 	end
 end
 

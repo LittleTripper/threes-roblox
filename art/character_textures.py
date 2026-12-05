@@ -1,14 +1,14 @@
 """
-Draws the pictures laid over the character kit: eyes, mouths, ear linings, fur
-patterns and what is printed on a top.
+Draws the pictures laid over the character kit: eyes, mouths, blush, fur markings, and
+what is printed on the front of a body.
 
     python3 art/character_textures.py out/textures
 
-A picture goes on as a Decal over one face of a piece's bounding box (see
-character_kit.py), so each is square and fills that box exactly: the front of the
-head, the front of a pair of ears, the front of the torso, or the back of the head.
-Positions below are in the piece's own space (studs from its joint: x to the animal's
-left, z up), so nothing here is in pixels.
+A picture goes on as a Decal over one face of a painted piece's bounding box (see
+character_kit.py), so each is square and fills that box exactly: the front of the head,
+the back of the head, or the front of the torso. Positions below are in studs from the
+piece's joint (the head from the bottom of the head, the torso from its middle; x to
+the animal's left, z up), so nothing here is in pixels.
 
 Most pictures are white on clear and are tinted in the game, which is what lets one
 picture be any colour. Eyes carry their own black and white.
@@ -149,30 +149,6 @@ def blush():
     return sheet.white()
 
 
-def ears_cat():
-    sheet = Sheet("EarsCat", 256)
-    mirrored(lambda s: sheet.polygon([(s * 0.56, 1.72), (s * 0.98, 1.68), (s * 0.93, 2.16)]))
-    return sheet.white()
-
-
-def ears_fox():
-    sheet = Sheet("EarsFox", 256)
-    mirrored(lambda s: sheet.polygon([(s * 0.52, 1.72), (s * 0.93, 1.7), (s * 0.9, 2.48)]))
-    return sheet.white()
-
-
-def ears_bunny():
-    sheet = Sheet("EarsBunny", 256)
-    mirrored(lambda s: sheet.line([(s * 0.52, 1.95), (s * 0.69, 3.12)], 0.2))
-    return sheet.white()
-
-
-def ears_bear():
-    sheet = Sheet("EarsBear", 256)
-    mirrored(lambda s: sheet.ellipse(s * 0.95, 1.8, 0.24, 0.24))
-    return sheet.white()
-
-
 def pattern_tabby():
     sheet = Sheet(HEAD)
     for x, top, low in ((0, 1.97, 1.48), (-0.3, 1.94, 1.56), (0.3, 1.94, 1.56)):
@@ -213,6 +189,7 @@ def pattern_patch_back():
 
 # ---------------------------------------------------------------- the body
 # The torso itself is coloured as the top; these are what is printed on its front.
+# (Scarves and bow ties are pieces of the kit, not pictures.)
 
 TORSO = "Torso"
 
@@ -239,30 +216,13 @@ def top_buttons():
     return sheet.white()
 
 
-def neck_scarf():
-    sheet = Sheet(TORSO, 256)
-    sheet.polygon([(-0.7, 0.5), (0.7, 0.5), (0.7, 0.82), (-0.7, 0.82)])
-    sheet.polygon([(0.14, 0.52), (0.42, 0.52), (0.36, 0.0), (0.2, 0.06)])  # the end hanging down
-    return sheet.white()
-
-
-def neck_bowtie():
-    sheet = Sheet(TORSO, 256)
-    for s in (-1, 1):
-        sheet.polygon([(0, 0.6), (s * 0.34, 0.76), (s * 0.34, 0.44)])
-    sheet.ellipse(0, 0.6, 0.08, 0.08)
-    return sheet.white()
-
-
 PICTURES = {
     "EyesRound": eyes_round, "EyesDot": eyes_dot, "EyesHappy": eyes_happy,
     "MouthSmile": mouth_smile, "MouthFlat": mouth_flat, "MouthTongue": mouth_tongue,
     "Blush": blush,
-    "EarsCat": ears_cat, "EarsFox": ears_fox, "EarsBunny": ears_bunny, "EarsBear": ears_bear,
     "PatternTabby": pattern_tabby, "PatternTabbyBack": pattern_tabby_back, "PatternMask": pattern_mask,
     "PatternPatch": pattern_patch, "PatternPatchBack": pattern_patch_back,
     "FurBelly": fur_belly, "TopBib": top_bib, "TopButtons": top_buttons,
-    "NeckScarf": neck_scarf, "NeckBowtie": neck_bowtie,
 }
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Animal = require(ReplicatedStorage:WaitForChild("Threes"):WaitForChild("Animal"))
 local Layout = require(ReplicatedStorage:WaitForChild("Threes"):WaitForChild("TableLayout"))
 local Scene = require(script.Parent.Scene)
 
@@ -55,11 +56,12 @@ local controls: Controls? = nil
 
 local function setAvatarHidden(hidden: boolean)
 	local character = Players.LocalPlayer.Character
-	if not character then
+	local body = character and Animal.bodyOf(character)
+	if not body then
 		return
 	end
 	local modifier = if hidden then 1 else 0
-	for _, descendant in ipairs(character:GetDescendants()) do
+	for _, descendant in ipairs(body:GetDescendants()) do
 		if descendant:IsA("BasePart") or descendant:IsA("Decal") then
 			descendant.LocalTransparencyModifier = modifier
 		end

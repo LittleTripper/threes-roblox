@@ -87,6 +87,21 @@ local function numberOn(model: Model, name: string, otherwise: number): number
 	return if typeof(value) == "number" then value else otherwise
 end
 
+-- How far the named hat reaches above the top of the head, before it is scaled (0 for
+-- none). A cylinder stood on its end is as tall as its length.
+function Hats.height(id: string?): number
+	local pieces = id and HATS[id]
+	if not pieces then
+		return 0
+	end
+	local top = 0
+	for _, piece in pieces do
+		local tall = if piece.shape == Enum.PartType.Cylinder then piece.size.X else piece.size.Y
+		top = math.max(top, piece.at.Position.Y + tall / 2)
+	end
+	return top
+end
+
 -- Builds the named hat with the bottom of its brim at `crown`. `fixedTo` is the head it is
 -- welded to; without one the hat is anchored where it is built (for a picture of it, or
 -- on a toy animal, whose parts are placed rather than jointed). `scale` makes it bigger.

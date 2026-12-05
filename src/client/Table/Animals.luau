@@ -121,6 +121,8 @@ local function hideOwn()
 		local function hide(item: Instance)
 			if item:IsA("BasePart") then
 				item.LocalTransparencyModifier = 1
+			elseif item:IsA("Decal") then -- (a part's pictures are hidden on their own)
+				item.LocalTransparencyModifier = 1
 			elseif item:IsA("ParticleEmitter") then
 				item.Enabled = false -- your own aura would fill your view
 			elseif item:IsA("Light") then

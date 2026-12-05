@@ -6,10 +6,14 @@
 	builds the animal they have chosen (shared Animal.walker), wearing their hat and
 	aura, and makes it their Character. It is built again when they choose a different
 	animal, when it is lost, and when it falls out of the world.
+
+	The animal you see is the character's Body, kept in Workspace.ThreesAnimals beside
+	it (see Animal for why); it goes when its character goes.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
 
 local shared = ReplicatedStorage:WaitForChild("Threes")
 local Animal = require(shared.Animal)
@@ -25,12 +29,25 @@ local RESPAWN_SECONDS = 1.5
 local WATCH_SECONDS = 2
 local LOWEST = -60 -- below this an animal has fallen out of the world
 local SPAWN_RISE = 4.5 -- studs above the spawn pad an animal is set down from
-local PLATE_RISE = 2.6 -- studs above the middle of the head
-local PLATE_COLOR = Color3.fromRGB(246, 240, 226)
-local PLATE_FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
+local BUBBLE_RISE = 5.8 -- studs a chat bubble is lifted, from the top of the root to over the name (and a hat)
 local LOOK_WORN = "Look" -- attribute on a walker: the signature of the look it was built from
+local BODIES = "ThreesAnimals" -- folder in Workspace for the animals the characters carry
 
 Players.CharacterAutoLoads = false
+
+local bodies = workspace:FindFirstChild(BODIES)
+if not bodies then
+	bodies = Instance.new("Folder")
+	bodies.Name = BODIES
+	bodies.Parent = workspace
+end
+
+-- Roblox hangs a chat bubble on a character's HumanoidRootPart, which is all a character
+-- is here: lift it over the animal's head and name.
+local bubbles = TextChatService:FindFirstChildOfClass("BubbleChatConfiguration")
+if bubbles then
+	bubbles.VerticalStudsOffset = BUBBLE_RISE
+end
 
 local waiting: { [Player]: boolean } = {} -- a new animal is owed once they stand up
 
@@ -38,29 +55,6 @@ local function spawnPoint(): CFrame
 	local pad = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
 	local at = if pad then pad.CFrame else CFrame.new(0, 10, 0)
 	return at + Vector3.new(0, SPAWN_RISE, 0)
-end
-
-local function namePlate(walker: Model, text: string)
-	local head = walker:FindFirstChild("Head")
-	if not (head and head:IsA("BasePart")) then
-		return
-	end
-	local plate = Instance.new("BillboardGui")
-	plate.Name = Looks.NAME_PLATE
-	plate.Size = UDim2.fromScale(7, 0.9)
-	plate.StudsOffsetWorldSpace = Vector3.new(0, PLATE_RISE * Animal.WALK_SCALE, 0)
-	plate.MaxDistance = 70
-	plate.LightInfluence = 0
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.FontFace = PLATE_FONT
-	label.Text = text
-	label.TextScaled = true
-	label.TextColor3 = PLATE_COLOR
-	label.TextStrokeTransparency = 0.35
-	label.Parent = plate
-	plate.Parent = head
 end
 
 local function wearing(player: Player): { [string]: string }
@@ -74,17 +68,26 @@ local function give(player: Player, at: CFrame?)
 		return
 	end
 	local worn = wearing(player)
-	local walker = Animal.walker(Animal.lookFor(worn))
+	local walker, body = Animal.walker(Animal.lookFor(worn))
 	walker.Name = player.Name
 	walker:SetAttribute(LOOK_WORN, Animal.signature(worn))
-	namePlate(walker, player.DisplayName)
+	body.Name = player.Name
+	-- always there for its owner, whose camera follows it; for everybody else it streams
+	-- in and out whole
+	body.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
+	body:AddPersistentPlayer(player)
+	Looks.namePlate(body, player.DisplayName)
 	local profile = PlayerData.get(player)
 	if profile then
-		Looks.dress(walker, profile.wearing)
+		Looks.dress(body, profile.wearing)
 	end
-	walker:PivotTo(at or spawnPoint())
+	Animal.pivotWalker(walker, at or spawnPoint())
+	walker.Destroying:Once(function()
+		body:Destroy()
+	end)
 
 	local old = player.Character
+	body.Parent = bodies
 	player.Character = walker
 	walker.Parent = workspace
 	if old then
@@ -154,7 +157,7 @@ task.spawn(function()
 					give(player)
 				elseif root.Position.Y < LOWEST then
 					root.AssemblyLinearVelocity = Vector3.zero
-					walker:PivotTo(spawnPoint())
+					Animal.pivotWalker(walker, spawnPoint())
 				end
 			end
 		end

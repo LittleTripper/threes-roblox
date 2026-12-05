@@ -48,6 +48,9 @@
       },
       "ThreesTests": {
         "$path": "src/tests"
+      },
+      "ImportCharacterKit": {
+        "$path": "src/build/ImportCharacterKit"
       }
     },
     "StarterPlayer": {

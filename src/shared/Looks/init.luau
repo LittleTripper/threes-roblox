@@ -30,6 +30,11 @@ Looks.MOTE, Looks.RING, Looks.CHIP, Looks.SUITS = Common.MOTE, Common.RING, Comm
 Looks.PORTRAITS = "ThreesPortraits"
 Looks.NAME_PLATE = "ThreesName" -- the BillboardGui over a walking animal's head
 
+local PLATE_OVER_EARS = 2.1 -- studs from the top of the head to a name plate's middle: clear of tall ears
+local PLATE_OVER_HAT = 0.7 -- studs from the top of a hat to a name plate's middle
+local PLATE_COLOR = Color3.fromRGB(246, 240, 226)
+local PLATE_FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
+
 -- Puts the named hat on the character's head; nil (or an unknown name) takes it off.
 Looks.setHat = Hats.set
 
@@ -69,10 +74,54 @@ function Looks.tint(animal: Model, tint: Types.Tint?)
 	end
 end
 
--- Wears what a profile's `wearing` says (characters are handled at the table, not here).
-function Looks.dress(character: Model, wearing: { [string]: string })
-	Looks.setAura(character, wearing.aura)
-	Looks.setHat(character, wearing.hat)
+local function headOf(animal: Model): BasePart?
+	local head = animal:FindFirstChild("Head")
+	return if head and head:IsA("BasePart") then head else nil
+end
+
+-- Sets an animal's name plate (if it has one) over its head and clear of the hat it wears.
+local function liftPlate(animal: Model, hat: string?)
+	local head = headOf(animal)
+	local plate = head and head:FindFirstChild(Looks.NAME_PLATE)
+	if not (head and plate and plate:IsA("BillboardGui")) then
+		return
+	end
+	local scale = animal:GetAttribute("HatScale")
+	local hatTop = Hats.height(hat) * (if typeof(scale) == "number" then scale else 1)
+	local rise = math.max(PLATE_OVER_EARS, if hatTop > 0 then hatTop + PLATE_OVER_HAT else 0)
+	plate.StudsOffsetWorldSpace = Vector3.new(0, head.Size.Y / 2 + rise, 0)
+end
+
+-- Puts a name over a walking animal's head (for a player, the body their character carries).
+function Looks.namePlate(animal: Model, text: string)
+	local head = headOf(animal)
+	if not head then
+		return
+	end
+	local plate = Instance.new("BillboardGui")
+	plate.Name = Looks.NAME_PLATE
+	plate.Size = UDim2.fromScale(7, 0.9)
+	plate.MaxDistance = 70
+	plate.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.FontFace = PLATE_FONT
+	label.Text = text
+	label.TextScaled = true
+	label.TextColor3 = PLATE_COLOR
+	label.TextStrokeTransparency = 0.35
+	label.Parent = plate
+	plate.Parent = head
+	liftPlate(animal, nil)
+end
+
+-- Wears what a profile's `wearing` says on an animal that walks (for a player, the body
+-- their character carries). Characters themselves are handled at the table, not here.
+function Looks.dress(animal: Model, wearing: { [string]: string })
+	Looks.setAura(animal, wearing.aura)
+	Looks.setHat(animal, wearing.hat)
+	liftPlate(animal, wearing.hat)
 end
 
 local ANIMAL_MIDDLE = 2.8 -- studs above a toy animal's pivot: the middle of its body
@@ -95,9 +144,10 @@ local function setTransparency(instance: Instance, hidden: boolean, own: number)
 	end
 end
 
--- Hides a whole character (a toy animal is sitting in for it), or shows it again.
-function Looks.setHidden(character: Model, hidden: boolean)
-	for _, descendant in ipairs(character:GetDescendants()) do
+-- Hides a whole animal (a toy animal is sitting in for it), or shows it again. For a
+-- player, pass the body their character carries (Animal.bodyOf).
+function Looks.setHidden(animal: Model, hidden: boolean)
+	for _, descendant in ipairs(animal:GetDescendants()) do
 		if descendant:IsA("BasePart") and descendant.Name ~= AURA_NAME then
 			setTransparency(descendant, hidden, descendant.Transparency)
 		elseif descendant:IsA("Decal") then
@@ -108,7 +158,7 @@ function Looks.setHidden(character: Model, hidden: boolean)
 			descendant.Enabled = not hidden
 		end
 	end
-	local plate = character:FindFirstChild(Looks.NAME_PLATE, true)
+	local plate = animal:FindFirstChild(Looks.NAME_PLATE, true)
 	if plate and plate:IsA("BillboardGui") then
 		plate.Enabled = not hidden
 	end

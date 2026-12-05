@@ -209,9 +209,9 @@ local function unsit(player: Player)
 	end
 	local T, p = info.table, info.seat
 	seatOf[player] = nil
-	local character = player.Character
-	if character then
-		Looks.setHidden(character, false)
+	local body = player.Character and Animal.bodyOf(player.Character)
+	if body then
+		Looks.setHidden(body, false)
 	end
 	T.seats[p].player = nil
 	T.seats[p].ready = false

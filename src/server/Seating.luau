@@ -148,9 +148,9 @@ function Seating.dressSeat(T: GameTable, p: number, seat: SeatRecord)
 			seat.skin = skin
 		end
 	end
-	local character = player and player.Character
-	if character then
-		Looks.setHidden(character, wanted ~= nil)
+	local body = player and player.Character and Animal.bodyOf(player.Character)
+	if body then
+		Looks.setHidden(body, wanted ~= nil)
 	end
 end
 
